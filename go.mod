@@ -3,7 +3,7 @@ module github.com/ushineko/hayami
 go 1.26.0
 
 require (
-	fyne.io/fyne/v2 v2.8.3-0.20261103091334-b655332b73c2
+	fyne.io/fyne/v2 v2.8.4-0.20261130204706-a01a7aa7b76b
 	github.com/Microsoft/go-winio v0.6.4
 	github.com/charmbracelet/bubbletea v1.3.10
 	github.com/charmbracelet/lipgloss v1.1.1-0.20250404203927-76690c660834
@@ -40,7 +40,7 @@ require (
 	github.com/clipperhouse/uax29/v2 v2.2.0 // indirect
 	github.com/erikgeiser/coninput v0.0.0-20211004153227-1c3628e74d0f // indirect
 	github.com/fsnotify/fsnotify v1.9.0 // indirect
-	github.com/fyne-io/gl-js v0.2.1-0.20260315212741-029c47fd27e8 // indirect
+	github.com/fyne-io/gl-js v0.2.1-0.20261121122654-840fe93a293a // indirect
 	github.com/fyne-io/glfw-js v0.4.0 // indirect
 	github.com/fyne-io/image v0.1.1 // indirect
 	github.com/go-gl/gl v0.0.0-20260331235117-4566fea9a276 // indirect
@@ -81,15 +81,21 @@ require (
 	golang.org/x/time v0.14.0 // indirect
 )
 
-// Fyne at b655332, the commit fynedesygn pins, plus four fixes not yet in a
-// tagged release, from github.com/ushineko/fyne (spec 084):
+// Fyne at a01a7aa, the develop commit required above, plus fixes not yet in a
+// tagged release, from github.com/ushineko/fyne (specs 084 and 119):
 //   - on Linux, a resize no longer makes the GL context current per event,
 //     which stalled a window drag on NVIDIA;
-//   - the font cache is keyed by font, not theme scope (fyne-io/fyne#6642), so
-//     a theme override no longer keeps fonts at each refresh (fyne-io/fyne#6640);
 //   - the theme cache holds what an override covers weakly, so what was closed
 //     can be freed;
 //   - batched text is drawn premultiplied, so a translucent window keeps its
-//     alpha at the edges of a glyph.
-// Drop this for the first tagged Fyne release that carries all four.
-replace fyne.io/fyne/v2 => github.com/ushineko/fyne/v2 v2.8.3-ushineko.5
+//     alpha at the edges of a glyph;
+//   - the scroller builds on darwin without cgo;
+//   - a font cache clear lets the old faces, glyph atlas and shaper plans go,
+//     and keeps parsed fonts for one clear, so a theme change does not leak;
+//   - the canvas caches give back a burst's map space, and drop what was taken
+//     out of a window at the next sweep rather than a minute later;
+//   - golang.org/x/image at v0.43.0, past four TIFF decoder advisories;
+//   - a picture no bigger than where it is drawn is not resampled;
+//   - fallback fonts are parsed when a rune needs them, not with every style.
+// Drop this for the first tagged Fyne release that carries them all.
+replace fyne.io/fyne/v2 => github.com/ushineko/fyne/v2 v2.9.0-ushineko.5
