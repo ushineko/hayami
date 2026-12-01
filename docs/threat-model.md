@@ -790,14 +790,14 @@ job compares them with PawnIO.Modules' release. PawnIO's signature check
 limits a swap to modules its author signed, older faulty ones included. Such
 a PR is the thing to look for.
 **Accepted.** The panel builds Fyne from a fork, `github.com/ushineko/fyne`,
-through one `replace` to a tag (spec 084). `go.sum` and the checksum database
+through one `replace` to a tag (specs 084 and 119). `go.sum` and the checksum database
 hold that tag's contents, so moving the tag fails the build, and new code needs
 a new tag and a reviewed change to `go.mod`. The fork reaches more than the
 panel: `hayami-tui` links its packages through `fynedesygn/theme`, so their
 `init` runs in `sudo hayami-tui network-helper install` and in the helpers,
 the sensor helper as LocalSystem (spec 103), as upstream Fyne's did. The fork is a further repository to protect: it has no
 ruleset and no immutable releases, like fynedesygn and sanshoku, which the same
-account publishes. Its base is an untagged `develop` commit, 479 past v2.8.2
+account publishes. Its base is an untagged `develop` commit, 622 past v2.8.2
 and not reviewed here, and moving it by hand skips Dependabot's week. Nothing
 proposes the fork's updates, since Dependabot does not follow a `replace`, so an
 upstream fix reaches hayami when someone moves the fork. The `replace` goes at
@@ -901,6 +901,7 @@ the goal of a working proof of concept.
 | 2026-11-25 | B4, B6, B7 | The adversarial review of spec 113's reference client (`internal/api/client`, `hayami-tui api`, the vendored OpenAPI schema; 3b): one reviewer given the change and the attackers (whatever answers on the socket, a hostile string's author, the supply chain), finding and refuting in one pass. Read-only. | Nothing crossed an account boundary: the only peer is the same account, or a path the person names. Fixed before merge, each pinned by a test: text from the socket reaching the terminal uncleaned through `status`, `load`'s report, `watch --json` and error messages (now cleaned once, for every subcommand); an embedded struct's fields read by the wrong index in `check` (it held only while two structs had as many fields); a response cap of 64 MiB, several times that once decoded (now 16 MiB); no deadline on `get` and `check` (now 1 m and 15 m, `--timeout`); a stream reconnecting without a pause; a negative `--streams` panicking. Checked: below. |
 | 2026-11-27 | B3, B6, B7 | The adversarial review of spec 115's TCP port (the key file and its checks, the listener and its activation on each system, the units, `api-service tcp`, the client, the Port page): one reviewer given the change and seven attackers (another account, a browser page, a same-account program without the key, a planted or malformed key, a port squatter, a token leak, Windows' accounts and elevation), then a separate pass that tried to refute each finding, with experiments on the desk. | One finding crossed an account boundary: the client sent its bearer token to whatever held the port, and another account can take a fixed port before the service does. Redesigned before merge: the port serves the WebSocket alone behind a mutual challenge-response, and the token never crosses a connection (`TestTheClientRefusesAnImpostor`). Fixed, each pinned by a test: unauthenticated connections to the port could take the socket's connection places (now the port has its own limit); a replaced token kept working on Windows until sign-in, and on Linux while the service ran (now a changed key ends the old sessions); a handed-over port other than the key's was served; the documented `curl` put the token on a command line; Windows' bind was not exclusive; and the refutation pass found the Linux install restarting the port's socket while the service held it, which failed (now the service is stopped first). |
 | 2026-11-03 | B3 | The adversarial review of spec 082 (the remembered plan, #286): one reviewer given the code and the attackers, then a separate refutation pass. Read-only. | Two paths, both refuted: neither gives an attacker anything the files hayami already reads did not. One part held as a bug without an attacker, a profile named like the plan sharing its caption; fixed before merge. |
+| 2026-12-01 | B7 | The adversarial review of spec 119 (the Fyne fork on a newer base, #431): one reviewer given the change, the fork's twelve commits and the upstream base's move, and the attackers (someone pushing to the fork or to upstream Fyne, the author of a font or image the panel reads), then a separate refutation pass against the code. Read-only; the scans repeated on the desk. | Nothing crossed a boundary. `make vuln`'s second scan copies the git index, so before a change is staged it scans the base `main` requires, not the new one: reproduced, and filed (#432). A hand-built RGBA image whose pixels are fewer than its bounds reaches the GL upload without a copy, as it already could at its drawn size: out of hayami's reach, which shows no raster image, and noted for the fork. Refuted: the sweep destroying a renderer still drawn (below). |
 
 ## Checked
 
@@ -1123,6 +1124,25 @@ stops each. A review starts by reading these.
 - A relayed challenge: the client's proof binds the service's nonce and its
   own, so a proof taken from one connection opens no other; a program holding
   the port cannot relay to the service, which is not listening there.
+
+### B7, spec 119's Fyne fork move, 2026-12-01
+
+- New code at start: the fork's twelve commits and the upstream base's 143
+  add no `init`, process, network or file write; the package variables they
+  add start empty, so nothing new runs in `hayami-tui`'s privileged paths.
+- The tag: `v2.9.0-ushineko.5` resolves to the same commit locally and on
+  GitHub, its hash matches `go.sum`, the checksum database is on, and the
+  `replace` names one version, so another tag or a Fyne release needs a
+  `go.mod` change.
+- Hostile fonts: fallback fonts are now parsed when a rune needs them, from
+  the same resources as before, so text an attacker writes only brings forward
+  a parse the panel already made at start.
+- The sweep destroying a renderer still drawn: an object is registered on a
+  canvas only by the walk that follows each renderer's `Objects()`, the same
+  walk the sweep makes, so what it drops is no longer drawn. A renderer kept
+  past `Destroy` was already possible at the minute's expiry.
+- The dependency moves: hayami already requires newer `golang.org/x` modules
+  than the fork, so the fork's changes there do not change its build.
 
 ### B3, spec 102, 2026-11-19
 

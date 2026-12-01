@@ -853,6 +853,14 @@ MIT. See
 
 ## Changelog
 
+### Unreleased
+
+- **Changed**: the panel builds on the Fyne fork's `v2.9.0-ushineko.5`, a
+  newer Fyne base with fixes for fonts kept after a theme change, widgets
+  held for a minute after they leave the window, fallback fonts parsed before
+  any text needs them, and the image decoder's advisories. The panel's own
+  memory falls from about 180 MB to about 104 MB (spec 119, #431).
+
 ### 0.24.1 (2026-11-27)
 
 - **Fixed**: on Windows the TCP port is served as soon as its key is written,
