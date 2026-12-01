@@ -710,7 +710,8 @@ account.
   Fyne is replaced by a fork: govulncheck asks about a replaced module by the
   fork's path and Fyne's advisories are under its own, so the second scan drops
   the `replace` (spec 084). That reads upstream's source at the fork's base, not
-  the fork's own commits.
+  the fork's own commits. Both scans read the working tree, staged or not
+  (#432).
 - The PawnIO modules are PawnIO.Modules 0.2.12's, committed unchanged with
   their licence, and pinned by SHA-256 (`TestTheModulesAreTheReleasesOwn` in
   `internal/sensorhelper/modules`). A change to either is a change of what
@@ -902,6 +903,7 @@ the goal of a working proof of concept.
 | 2026-11-27 | B3, B6, B7 | The adversarial review of spec 115's TCP port (the key file and its checks, the listener and its activation on each system, the units, `api-service tcp`, the client, the Port page): one reviewer given the change and seven attackers (another account, a browser page, a same-account program without the key, a planted or malformed key, a port squatter, a token leak, Windows' accounts and elevation), then a separate pass that tried to refute each finding, with experiments on the desk. | One finding crossed an account boundary: the client sent its bearer token to whatever held the port, and another account can take a fixed port before the service does. Redesigned before merge: the port serves the WebSocket alone behind a mutual challenge-response, and the token never crosses a connection (`TestTheClientRefusesAnImpostor`). Fixed, each pinned by a test: unauthenticated connections to the port could take the socket's connection places (now the port has its own limit); a replaced token kept working on Windows until sign-in, and on Linux while the service ran (now a changed key ends the old sessions); a handed-over port other than the key's was served; the documented `curl` put the token on a command line; Windows' bind was not exclusive; and the refutation pass found the Linux install restarting the port's socket while the service held it, which failed (now the service is stopped first). |
 | 2026-11-03 | B3 | The adversarial review of spec 082 (the remembered plan, #286): one reviewer given the code and the attackers, then a separate refutation pass. Read-only. | Two paths, both refuted: neither gives an attacker anything the files hayami already reads did not. One part held as a bug without an attacker, a profile named like the plan sharing its caption; fixed before merge. |
 | 2026-12-01 | B7 | The adversarial review of spec 119 (the Fyne fork on a newer base, #431): one reviewer given the change, the fork's twelve commits and the upstream base's move, and the attackers (someone pushing to the fork or to upstream Fyne, the author of a font or image the panel reads), then a separate refutation pass against the code. Read-only; the scans repeated on the desk. | Nothing crossed a boundary. `make vuln`'s second scan copies the git index, so before a change is staged it scans the base `main` requires, not the new one: reproduced, and filed (#432). A hand-built RGBA image whose pixels are fewer than its bounds reaches the GL upload without a copy, as it already could at its drawn size: out of hayami's reach, which shows no raster image, and noted for the fork. Refuted: the sweep destroying a renderer still drawn (below). |
+| 2026-12-01 | B7 | The adversarial review of the fix for #432 (`make vuln`'s second scan): one reviewer given the change, with experiments in a scratch repository, then a refutation pass on the desk. | Nothing crossed a boundary. The first fix, a scratch index built with `git add -A`, kept two faults of #432's kind and added one: a file flagged assume-unchanged was copied at its staged version and the scan passed; one flagged skip-worktree was left out; and every untracked file was written into the repository's objects. Replaced before merge by a copy of the directory that leaves git out, with `GOWORK` off; each case pinned by a probe that fails on #432's behaviour. Refuted: a filter command run by the copy, which needs a git config its writer could use to change the Makefile itself. |
 
 ## Checked
 
@@ -1143,6 +1145,20 @@ stops each. A review starts by reading these.
   past `Destroy` was already possible at the minute's expiry.
 - The dependency moves: hayami already requires newer `golang.org/x` modules
   than the fork, so the fork's changes there do not change its build.
+
+### B7, `make vuln`'s second scan (#432), 2026-12-01
+
+- The real index and HEAD: the copy reads the directory and writes only the
+  temporary one, so a held `index.lock` or a merge in progress does not change
+  what it copies; a file with conflict markers fails to parse, loudly.
+- What the copy leaves out: directories whose names start with a dot, which
+  Go's `./...` skips in both scans, and the build's `dist/`, `hayami` and
+  `hayami-tui`, which hold no Go source. Ignored files elsewhere are copied, as
+  the first scan reads them.
+- A `go.work` above the temporary directory: `GOWORK=off` for every step of
+  the second scan, so no workspace can put the `replace` back.
+- Links: none tracked; `cp -R` copies a link as a link, and `./...` does not
+  follow a linked directory.
 
 ### B3, spec 102, 2026-11-19
 
