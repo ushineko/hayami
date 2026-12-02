@@ -871,10 +871,11 @@ MIT. See
   as its widest drawer, each drawer a fixed height held to the room, Fill
   reaches the top or bottom of the screen, and the cards stay where they are
   (spec 120, #435).
-- **Changed**: the panel builds on the Fyne fork's `v2.9.0-ushineko.5`, a
+- **Changed**: the panel builds on the Fyne fork's `v2.9.0-ushineko.6`, a
   newer Fyne base with fixes for fonts kept after a theme change, widgets
   held for a minute after they leave the window, fallback fonts parsed before
-  any text needs them, and the image decoder's advisories. The panel's own
+  any text needs them, and the image decoder's advisories. An image with
+  fewer pixels than its size is no longer handed to GL. The panel's own
   memory falls from about 180 MB to about 104 MB (spec 119, #431).
 - **Fixed**: `make vuln`'s second scan, of upstream Fyne, reads the working
   tree as the first does; it read only what was staged, so a `go.mod` change

@@ -138,8 +138,8 @@ github.com/srwiley/rasterx v0.0.0-20220730225603-2ab79fcdd4ef h1:Ch6Q+AZUxDBCVqd
 github.com/srwiley/rasterx v0.0.0-20220730225603-2ab79fcdd4ef/go.mod h1:nXTWP6+gD5+LUJ8krVhhoeHjvHTutPxMYl5SvkcnJNE=
 github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWDWE=
 github.com/stretchr/testify v1.12.1/go.mod h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg=
-github.com/ushineko/fyne/v2 v2.9.0-ushineko.5 h1:dzPyWoI+VjJfizm/8A0WbNPU4kCTzdszXmOdiOxTcDA=
-github.com/ushineko/fyne/v2 v2.9.0-ushineko.5/go.mod h1:Ln8ZvAooHIm6MoaljafK9fbFPpJoZLD+H41U8pW6VMY=
+github.com/ushineko/fyne/v2 v2.9.0-ushineko.6 h1:W8cP0dx4NrylXfGt4Ull7EBh4M+4k40aRwWhwiOkYe0=
+github.com/ushineko/fyne/v2 v2.9.0-ushineko.6/go.mod h1:Ln8ZvAooHIm6MoaljafK9fbFPpJoZLD+H41U8pW6VMY=
 github.com/ushineko/fynedesygn v0.1.127 h1:1zwQ34b2Smw8CFtFdmSVtA/Pzlc0ttaBRJeyUfszWmk=
 github.com/ushineko/fynedesygn v0.1.127/go.mod h1:R/zmlvr3AsetXgdLAeovW2NY5QMkeQt0h5MlR+DH78U=
 github.com/ushineko/fynstall v0.2.6 h1:O29/X28KRxjLAO16Cuas5DmnT4RPxvlWEwO9S5Ao9QQ=
