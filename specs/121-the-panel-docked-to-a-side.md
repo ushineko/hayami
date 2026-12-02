@@ -152,92 +152,224 @@ invisible border on each side.
 
 ## Requirements
 
-(Provisional; settled with the operator after the spike.)
+Settled from the spike's results. **Open** marks a choice for the operator
+before implementation starts.
 
-- R1 A setting **Dock**: off (default), left edge, right edge. Turning it on
-  docks the panel to that edge of the screen it is on and selects the
-  vertical layout (spec 120). Turning it off puts the panel back where it was
-  before docking.
-- R2 **Docked, the panel reserves a strip** of the cards' width, the full
-  height of its screen, on that edge. Maximized windows on that screen fit
-  beside the strip and are not covered.
-- R3 **The strip does not change with a drawer** (overlay). A drawer wider
-  than the strip draws over the windows beside it and gives them no new
-  room; a maximized window does not move when a drawer opens or closes.
-- R4 Docked, the panel cannot be dragged off the edge. Moving it to another
-  screen is done in the preferences window (or by turning the dock off),
-  depending on what the mechanism allows.
-- R4a Docked, the strip starts at the top of the work area, plus a **gap
-  below the top panel** set in the preferences window (units, default 0).
-  It is applied when the panel docks.
-- R5 Docked, the drawers open below the cards (the cards sit at the top of
-  the strip) and Fill reaches the bottom of the work area.
-- R6 The full-screen behaviour is unchanged: on Plasma a full-screen window
-  covers the panel; on Windows the panel hides for one (spec 051).
-- R7 Quitting or crashing gives the strip back. On Windows the AppBar is
-  removed on exit and the system drops it when the process dies; on Plasma
-  the strut or exclusive zone goes with the window.
-- R8 Where the mechanism is missing (another compositor, an X11-only session
-  without the property, a failed spike path), the Dock setting is not offered
-  and the panel floats as now.
+### The setting
+
+- R1 **Dock**: off (the default), left edge, right edge, in the preferences
+  window under Detail drawer. Empty and unknown values are off, so a
+  settings file from before this spec floats the panel as now.
+- R2 **Where the mechanism is missing, Dock is not offered** and the panel
+  floats. Offered on a Wayland session whose compositor advertises
+  `zwlr_layer_shell_v1` version 5 or later (KWin 6.8 does; GNOME does not),
+  and on Windows. Not offered on an X11 session, under XWayland, or on
+  macOS. The check is a function of the session, tested on its own.
+- R3 **Gap below the top panel**: a number of units, 0 by default, in the
+  preferences window beside Dock. The strip's top is the top of the work
+  area plus the gap. It is for a desktop whose top panel draws below what
+  it reserves (found on the desk, Results).
+- R4 **A change to Dock or to the gap applies by restarting the panel.** A
+  Wayland window cannot change its role from an ordinary window to a layer
+  surface, so on Plasma the window has to be made again; Windows does the
+  same, so the two behave alike. The preferences window says so beside the
+  setting. *Open*: on Windows the AppBar could be changed live.
+
+### Docked
+
+- R5 **The panel reserves a strip** down the whole of that edge of its
+  screen, from the top of the work area to the bottom, as wide as the
+  panel's cards. Maximized windows on that screen fit beside the strip.
+  The strip's width is taken when the panel docks; a later change of text
+  size takes effect at the next restart (R4).
+- R6 **The cards sit in the strip's top corner**, the gap (R3) below the top
+  of the work area, against the screen's edge.
+- R7 **The drawers open below the cards**, in the column of spec 120, while
+  the panel is docked, whatever the drawer side says; the setting is kept
+  for when the panel floats again. The column widens away from the edge,
+  over the windows beside the strip.
+- R8 **The strip does not change with a drawer** (overlay): opening,
+  closing, widening or filling a drawer gives the windows beside it no new
+  room, and a maximized window does not move.
+- R9 **Fill** heightens the column to the bottom of the work area. The room
+  below the cards is known without asking the compositor: it is the strip.
+- R10 **The panel stays where it is docked.** It cannot be dragged; the
+  position it had while floating is kept and is where it goes when Dock is
+  turned off.
+- R11 **It docks on the screen it was on** when Dock was turned on, named in
+  the settings. If that screen is gone at a start, or goes while the panel
+  runs (the main monitor is switched off at night), it docks on the
+  remaining screen and moves back when the named one returns. *Open*:
+  whether the strip should instead follow the primary screen.
+- R12 **Hiding.** On Windows the panel still hides for a full-screen app
+  (spec 051), and the strip stays reserved while it is hidden, so maximized
+  windows do not jump. On Plasma a full-screen window has to cover the
+  docked panel, as it covers a floating one now; if it does not, the panel
+  hides for one as on Windows. *Open*: on Plasma a hidden layer surface gives
+  its strip back (found in the spike); keeping it would mean leaving the
+  surface mapped but empty.
+- R13 **Quitting or crashing gives the strip back**: on Plasma the layer
+  surface goes with the connection; on Windows the AppBar is removed on a
+  close and the shell drops it when the process dies (both found in the
+  spike).
+- R14 **The preferences window is unchanged**: an ordinary window with its
+  titlebar, on both platforms. Only the panel's window docks.
+- R15 **The right-click menu, the detail drawers' keys, the opacity and the
+  translucency are unchanged** while docked.
+
+### Everything else is unchanged
+
+- R16 With Dock off, the panel is exactly as before this spec, on every
+  platform. Existing tests pass unchanged.
+- R17 The terminal panel is unaffected.
+
+### The mechanism
+
+- R18 **Plasma: a layer surface, through a GLFW fork.** A fork of
+  `go-gl/glfw` (`ushineko/glfw`), taken by hayami alone through a `replace`
+  in its `go.mod`, makes the panel's window a `zwlr_layer_surface_v1` on
+  the top layer when an environment variable names the edge, the strip's
+  width, the gap and the screen. The variable is set by hayami before the
+  window is made; Fyne and its fork are unchanged. The surface stays a
+  layer surface across hide and show, is anchored to the top corner of the
+  edge with `set_exclusive_edge`, takes keyboard focus on demand, and asks
+  for the named screen's `wl_output`. When the compositor closes it (its
+  screen went), GLFW makes it again on the remaining screen rather than
+  closing the window (R11).
+- R19 **Windows: an AppBar.** The panel registers with `ABM_NEW`, sets the
+  strip with `ABM_QUERYPOS` and `ABM_SETPOS`, places itself in the strip's
+  corner, and places itself again on `ABN_POSCHANGED` (the docking race
+  found in the spike) through a hook on the window's procedure. It answers
+  `ABN_FULLSCREENAPP` as spec 051 answers a full-screen app, and removes
+  the AppBar on exit.
+- R20 The docked layout (R6–R9) is fynedesygn's: a glance panel that is told
+  it is docked, on which edge, and the strip's rectangle, lays its column
+  out below the cards, widens away from the edge and fills to the strip's
+  bottom. hayami does not lay drawers out itself.
 
 ## Acceptance Criteria
 
-(Provisional; to be firmed up after the spike.)
-
-- [ ] The spike's results for S1, S2 and S3 are recorded in this spec with
-      screenshots, and the operator has chosen the Plasma mechanism.
-- [ ] Real window, Plasma: docked on the right, a maximized window's right
-      edge is the strip's left edge (geometry from a screenshot; falsified by
-      docking with no reservation).
-- [ ] Real window, Plasma: opening and closing a wide drawer while docked
-      does not move the maximized window (R3).
-- [ ] Real window, Windows VM: the same two checks.
-- [ ] Quitting the panel gives the strip back: a maximized window spans the
-      screen again (R7), on both platforms.
-- [ ] Undocking puts the panel back where it was (R1).
-- [ ] The setting is not offered where the mechanism is missing (R8), as a
-      unit test on the capability check.
-- [ ] `docs/architecture.md` and `docs/threat-model.md` updated; a changelog
-      line under `### Unreleased`.
+- [x] The spike's results for S1, S2 and S3 are recorded in this spec with
+      screenshots, and the operator has chosen the Plasma mechanism
+      (layer-shell; XWayland dropped).
+- [ ] The open questions in R4, R11 and R12 are settled with the operator.
+- [ ] `config`: Dock resolves off, left and right, and anything else to
+      off; the gap resolves to 0 when unset or negative (unit tests).
+- [ ] The capability check offers Dock on a session with layer-shell v5 and
+      on Windows, and not on X11, under XWayland, with layer-shell older than
+      v5, or on macOS (unit test on the check, fed sessions); the
+      preferences page hides the setting where it is not offered (headless).
+- [ ] GLFW fork: a test program in the fork's CI builds; on the desk, the
+      window is a layer surface with the exclusive zone asked for, stays one
+      across hide and show (falsified by the first-window-only patch, which
+      lost it), and is made again on another screen when its own goes.
+- [ ] Real window, Plasma, docked right: a maximized window's right edge is
+      the strip's left edge, from KWin's geometry and a screenshot
+      (falsified by docking with an exclusive zone of 0).
+- [ ] Real window, Plasma: the drawers open below the cards; opening,
+      widening, filling and closing them does not move the maximized window;
+      Fill reaches the bottom of the work area (R7–R9).
+- [ ] Real window, Plasma: with a gap of 0 the strip meets the top panel;
+      with a gap set, it starts that far lower (R3, screenshot).
+- [ ] Real window, Plasma: a full-screen video covers the docked panel, or
+      the panel hides for it (R12).
+- [ ] Real window, Plasma: the main screen switched off moves the strip to
+      the other screen, and it comes back with the screen (R11).
+- [ ] Real window, Windows VM: docked right and left, a maximized window
+      fits beside the strip, and the panel sits in the strip after docking
+      (falsified by removing the `ABN_POSCHANGED` placement, which left it
+      beside the strip in the spike); drawers and Fill as on Plasma; a
+      full-screen app hides the panel and keeps the strip.
+- [ ] Quitting and killing the panel give the strip back on both platforms
+      (R13).
+- [ ] Turning Dock off restarts the panel floating where it was before
+      docking (R4, R10).
+- [ ] With Dock off, the spec 120 real-window checks pass unchanged on both
+      platforms (R16).
+- [ ] `docs/architecture.md` (the GLFW fork beside the Fyne fork) and
+      `docs/threat-model.md` (B5, B7) updated; the README says what Dock
+      does; a changelog line under `### Unreleased`.
 
 ## Risks & Assumptions
 
-- **S1 changes how the panel is drawn on Plasma** while docked (X11 instead
-  of native Wayland), which may cost crispness at fractional scale and may
-  break assumptions in the KWin scripts that match the window.
-- **S2 may grow the Fyne/GLFW fork** that spec 119 just rebased; a larger
-  fork costs every later rebase. The fork is not to be upstreamed without
-  the operator asking (standing decision).
-- The work area is per screen; a dock on a screen that is switched off at
-  night (the main monitor) moves with the panel, as KWin moves windows now.
-- Rollback: revert the PR; the setting resolves to off in an older build.
+- **A second fork.** hayami carries `ushineko/glfw` beside the Fyne fork,
+  and every GLFW update has to be carried across. The patch is small (about
+  120 lines and the protocol's generated code) and touches only the Wayland
+  window code. It is not to be upstreamed without the operator asking
+  (standing decision).
+- **The fork must reach the build.** Go's build cache does not see a change
+  to GLFW's included C files (found in the spike); the fork is a module
+  with its own version, so a change arrives as a new version, never as an
+  edit in place.
+- **Layer-shell v5** is assumed for `set_exclusive_edge`; without it a
+  corner-anchored surface's exclusive zone is ignored. R2 does not offer
+  Dock below v5.
+- **The top panel's reach** varies with its state on Plasma (found in the
+  spike); a gap of 0 is right in the usual case, and the setting covers the
+  rest.
+- **A screen going away** closes the layer surface. GLFW turning that into a
+  close request would quit the panel; R18 makes it a move instead, and an
+  AC checks it.
+- Rollback: revert the PR. An older build ignores the Dock setting and
+  floats; the strip goes with the old process.
+
+## Alternatives Considered
+
+- XWayland with `_NET_WM_STRUT_PARTIAL` (S1): rejected. The desk runs no X11
+  clients, the window rule and KWin scripts lose the window, and the strut
+  set on a mapped window did not change the work area.
+- A KWin script measuring the top panel's reach for the gap: rejected. It
+  took the panel's window, which includes room the panel does not always
+  draw in, and left a visible gap; a setting replaced it.
+- A Fyne window option in place of the environment variable: rejected as
+  unnecessary. GLFW reads the variable when it makes the window, so the
+  Fyne fork stays as it is.
 
 ## Threat model delta
 
 B5 (what hayami does outside itself): docked, the panel changes the area
-other programs' windows are maximized into. It does so only while the person
-has docking on and only on its own screen edge; the mechanism (strut,
-exclusive zone, AppBar) is the system's own and is released with the window.
-The threat model's B5 section gains a paragraph in the same PR. No helper,
+other programs' windows are maximized into. It does so only while Dock is
+on and only on its own screen's edge; the mechanism (a layer surface's
+exclusive zone, an AppBar) is the system's own and is released with the
+window. B7 (the supply chain) gains a fork: `ushineko/glfw`, a C library
+compiled into the panel, pinned by version and reviewed as the Fyne fork
+is. The threat model gains both paragraphs in the same PR. No helper,
 credential or privilege is involved.
 
 ## Test strategy
 
-Set after the spike: real-window geometry on Plasma and the Windows VM is
-the core, falsified once each by docking without a reservation.
+- Unit: the settings' resolution and the capability check, fed sessions.
+- Headless: the preferences page shows or hides Dock and the gap.
+- GLFW fork: builds in its own CI; its behaviour is checked on the desk,
+  since a layer surface needs a real compositor.
+- Real window: geometry from KWin and `GetWindowRect`, with screenshots, on
+  the second Plasma host and the Windows VM, each falsified once (an
+  exclusive zone of 0; no `ABN_POSCHANGED` placement).
 
 ## E2E Test Plan
 
-Set after the spike. At minimum: dock right on the desk, maximize a browser,
-open three drawers, Fill, undock, quit; the same on the Windows VM.
+1. Install the build on the desk with the fynstall CLI and restart the
+   panel. Turn Dock to the right edge; the panel restarts docked. Maximize
+   a browser: it ends at the strip (R5, R6).
+2. Open the processor drawer and two more: they open below, over the
+   browser, which does not move. Press Fill: the column reaches the bottom.
+   Close them (R7–R9).
+3. Set a gap of 8 and restart: the strip starts 8 units lower (R3).
+4. Play a video full screen: it covers the panel (R12).
+5. Quit the panel: the browser spans the screen again. Kill a docked panel:
+   the same (R13).
+6. Turn Dock off: the panel restarts floating where it was (R10).
+7. Repeat 1, 2, 4 and 5 on the Windows VM, and dock left there.
 
 ### Prod visibility
 
 A desktop program with no telemetry: checked on the desk and on the Windows
-VM.
+VM, nowhere else.
 
 ## Gaps found
 
-- fynedesygn: a way for a glance window to reserve an edge, per platform, with
-  the Plasma path chosen by the spike; possibly a GLFW/Fyne fork change (S2).
+- GLFW: no layer surface on Wayland. A fork, `ushineko/glfw` (R18).
+- fynedesygn: a docked glance panel: told its edge and strip, it lays the
+  column out below the cards, widens away from the edge and fills to the
+  strip's bottom; on Windows, the AppBar with its window-procedure hook
+  (R19, R20). A fynedesygn spec, released before this spec's PR.
