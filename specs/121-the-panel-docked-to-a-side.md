@@ -90,6 +90,27 @@ hayami. It is switched on by an environment variable.
   room is known without asking: the strip runs from the top bar to the
   bottom of the screen. Fill was not tried.
 
+A small example (a Fyne window with a text field and buttons to widen,
+heighten and hide it, on the same patched GLFW) was left docked for the
+operator:
+
+- Typing reaches a field in the layer surface; hiding gives the strip
+  back and showing docks again. The first build of this failed: GLFW gave a
+  shown-again window an ordinary window's role on a surface that already had
+  the layer role, and KWin disconnected it. The patch must follow the
+  window, not the first window shown, and Go's build cache does not see a
+  change to GLFW's included C files, so a rebuild has to be forced.
+- It works across virtual desktops (the operator).
+- **It covered the bottom of the top bar.** The bar reserves 46 units but
+  its window is 62 tall, and its colour ran to about 54 while the strip
+  touched it (a floating panel, judging by the extra height). A top
+  margin on the layer surface fixes it. The margin is measured, not fixed: a
+  KWin script (`spike/121/gap.js`) takes the lowest reach of the panels at
+  the top of the strip's screen that overlap the strip, less the work
+  area's top. It is measured before docking. Here it gives 16 on either
+  edge, and the strip starts at 62. A screen with no panel there, or one
+  whose window ends where its reservation does, gives 0.
+
 S3 (Windows AppBar) is not run yet.
 
 ## Requirements

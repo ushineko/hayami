@@ -43,7 +43,7 @@ sub(win, '#include "fractional-scale-v1-client-protocol.h"\n',
 
 layer_code = r'''
 // Spike S2: the layer surface the panel docks with.
-static int spikeLayerUsed = 0;
+static _GLFWwindow* spikeLayerWindow = NULL;
 
 static void layerSurfaceHandleConfigure(void* userData,
                                         struct zwlr_layer_surface_v1* surface,
@@ -83,7 +83,7 @@ static const struct zwlr_layer_surface_v1_listener layerSurfaceListener =
 static GLFWbool createLayerShellObjects(_GLFWwindow* window)
 {
     const char* spec = getenv("GLFW_SPIKE_LAYER");
-    if (!spec || !_glfw.wl.layerShell || spikeLayerUsed)
+    if (!spec || !_glfw.wl.layerShell || (spikeLayerWindow && spikeLayerWindow != window))
         return GLFW_FALSE;
 
     uint32_t edge = ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT;
@@ -91,19 +91,22 @@ static GLFWbool createLayerShellObjects(_GLFWwindow* window)
         edge = ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT;
     const char* colon = strchr(spec, ':');
     int zone = colon ? atoi(colon + 1) : window->wl.width;
+    const char* colon2 = colon ? strchr(colon + 1, ':') : NULL;
+    int top = colon2 ? atoi(colon2 + 1) : 0;
 
     window->wl.xdg.layer = zwlr_layer_shell_v1_get_layer_surface(
         _glfw.wl.layerShell, window->wl.surface, NULL,
         ZWLR_LAYER_SHELL_V1_LAYER_TOP, "io.ushineko.hayami");
     if (!window->wl.xdg.layer)
         return GLFW_FALSE;
-    spikeLayerUsed = 1;
+    spikeLayerWindow = window;
 
     zwlr_layer_surface_v1_add_listener(window->wl.xdg.layer, &layerSurfaceListener, window);
     zwlr_layer_surface_v1_set_anchor(window->wl.xdg.layer,
                                      ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP | edge);
     zwlr_layer_surface_v1_set_size(window->wl.xdg.layer, window->wl.width, window->wl.height);
     zwlr_layer_surface_v1_set_exclusive_zone(window->wl.xdg.layer, zone);
+    zwlr_layer_surface_v1_set_margin(window->wl.xdg.layer, top, 0, 0, 0);
     if (zwlr_layer_surface_v1_get_version(window->wl.xdg.layer) >= 5)
         zwlr_layer_surface_v1_set_exclusive_edge(window->wl.xdg.layer, edge);
     if (zwlr_layer_surface_v1_get_version(window->wl.xdg.layer) >= 4)
