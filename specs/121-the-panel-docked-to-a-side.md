@@ -104,12 +104,17 @@ operator:
 - **It covered the bottom of the top bar.** The bar reserves 46 units but
   its window is 62 tall, and its colour ran to about 54 while the strip
   touched it (a floating panel, judging by the extra height). A top
-  margin on the layer surface fixes it. The margin is measured, not fixed: a
-  KWin script (`spike/121/gap.js`) takes the lowest reach of the panels at
-  the top of the strip's screen that overlap the strip, less the work
-  area's top. It is measured before docking. Here it gives 16 on either
-  edge, and the strip starts at 62. A screen with no panel there, or one
-  whose window ends where its reservation does, gives 0.
+  margin on the layer surface moves the strip down. Measuring it was tried
+  and dropped: a KWin script (`spike/121/gap.js`) took the reach of the
+  panels' windows, 16 here, and left a visible gap, because the window
+  includes room the bar does not always draw in. Later runs showed the
+  overlap comes and goes: at margins of 0, 1, 8 and 16 the bar's colour
+  ended at 46 across the whole screen, and at 0 the strip met it flush,
+  which the operator found good. The 54 of the first run was a state of the
+  bar, not of the strip, and its cause is not known.
+- **Decided with the operator:** the offset is a setting in the app,
+  default 0 (flush with what the panels reserve), for a desktop whose panel
+  draws below its reservation. No measuring script.
 
 S3 (Windows AppBar) is not run yet.
 
@@ -130,6 +135,9 @@ S3 (Windows AppBar) is not run yet.
 - R4 Docked, the panel cannot be dragged off the edge. Moving it to another
   screen is done in the preferences window (or by turning the dock off),
   depending on what the mechanism allows.
+- R4a Docked, the strip starts at the top of the work area, plus a **gap
+  below the top panel** set in the preferences window (units, default 0).
+  It is applied when the panel docks.
 - R5 Docked, the drawers open below the cards (the cards sit at the top of
   the strip) and Fill reaches the bottom of the work area.
 - R6 The full-screen behaviour is unchanged: on Plasma a full-screen window
