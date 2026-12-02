@@ -196,8 +196,11 @@ before implementation starts.
 - R10 **The panel stays where it is docked.** It cannot be dragged; the
   position it had while floating is kept and is where it goes when Dock is
   turned off.
-- R11 **It docks on the screen it was on** when Dock was turned on, named in
-  the settings. If that screen is gone at a start, or goes while the panel
+- R11 **It docks on any screen**: the one it was on when Dock was turned on,
+  named in the settings, whether or not it is the primary one, and on either
+  of its edges, including an edge that meets another screen. The strip is
+  reserved on that screen only; maximized windows on the other screens are
+  untouched. If that screen is gone at a start, or goes while the panel
   runs (the main monitor is switched off at night), it docks on the
   remaining screen and moves back when the named one returns. *Open*:
   whether the strip should instead follow the primary screen.
@@ -280,6 +283,10 @@ before implementation starts.
       (falsified by removing the `ABN_POSCHANGED` placement, which left it
       beside the strip in the spike); drawers and Fill as on Plasma; a
       full-screen app hides the panel and keeps the strip.
+- [ ] Two screens, on both platforms: docked on the secondary screen, its
+      maximized window fits beside the strip and the primary screen's
+      maximized window is unchanged; docked on the edge where the two screens
+      meet, the same (R11). Geometry from KWin and `GetWindowRect`.
 - [ ] Quitting and killing the panel give the strip back on both platforms
       (R13).
 - [ ] Turning Dock off restarts the panel floating where it was before
@@ -307,6 +314,11 @@ before implementation starts.
 - **The top panel's reach** varies with its state on Plasma (found in the
   spike); a gap of 0 is right in the usual case, and the setting covers the
   rest.
+- **Two screens were not in the spike**: both hosts had one. The layer
+  surface was given no output (the compositor chose), and the AppBar sat on
+  the primary monitor. Docking on a secondary screen, and on an edge that
+  meets another screen, is assumed from the protocols and the AppBar
+  documentation and is checked by an AC.
 - **A screen going away** closes the layer surface. GLFW turning that into a
   close request would quit the panel; R18 makes it a move instead, and an
   AC checks it.
