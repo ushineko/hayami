@@ -431,3 +431,36 @@ func holdsCheck(c *fyne.Container, text string) bool {
 	}
 	return false
 }
+
+// Spec 121 R1, R2. Dock is offered where the desktop can do it, the edge
+// chosen reaches the store, and elsewhere there is no such control.
+func TestDockIsOfferedOnlyWhereTheDesktopCan(t *testing.T) {
+	was := desktop.CanDock
+	t.Cleanup(func() { desktop.CanDock = was })
+	for _, can := range []bool{true, false} {
+		desktop.CanDock = func() bool { return can }
+		withRules(t, false)
+		testenv.Config(t, t.TempDir())
+		a := test.NewApp()
+		t.Cleanup(a.Quit)
+		s := store(t, "")
+		w := prefs.New(a, prefs.Options{SettingsPath: shellSettings(t), Store: s})
+		w.Shell().Select("Window")
+
+		var dock *widget.Select
+		for _, o := range test.LaidOutObjects(w.Shell().Window.Content()) {
+			if sel, ok := o.(*widget.Select); ok && slices.Contains(sel.Options, "Right edge") {
+				dock = sel
+			}
+		}
+		if !can {
+			assert.Nil(t, dock, "Dock is offered where it cannot be done")
+			continue
+		}
+		require.NotNil(t, dock, "Dock is not offered")
+		assert.Equal(t, []string{"Off", "Left edge", "Right edge"}, dock.Options)
+		assert.Equal(t, "Off", dock.Selected)
+		dock.SetSelected("Right edge")
+		assert.Equal(t, config.DockRight, s.Config().Dock)
+	}
+}

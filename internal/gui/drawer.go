@@ -188,6 +188,9 @@ type Desk interface {
 	// reports whether the corner is held.
 	HoldCorner(ctx context.Context, right, bottom bool) bool
 	Yield(ctx context.Context)
+	// Screen is the name of the screen the window is on, or empty
+	// (spec 121).
+	Screen(ctx context.Context) string
 	Stop()
 }
 
@@ -217,6 +220,7 @@ func (noDesk) Room(context.Context) (desktop.Room, bool)   { return desktop.Room
 func (noDesk) HoldEdge(context.Context, bool) bool         { return false }
 func (noDesk) HoldCorner(context.Context, bool, bool) bool { return false }
 func (noDesk) Yield(context.Context)                       {}
+func (noDesk) Screen(context.Context) string               { return "" }
 func (noDesk) Stop()                                       {}
 
 // DrawerRows is how many lines the drawer is built with; it shows as many as
@@ -830,6 +834,11 @@ func (p *Panel) applyDrawer(c config.Config) {
 		}
 	}
 	dr := p.win.Panel().Drawer()
+	if p.docked() {
+		// A docked panel's drawers go down its strip (spec 121 R7).
+		dr.SetSide(glance.Below)
+		return
+	}
 	switch c.DrawerSideOrDefault() {
 	case config.DrawerRight:
 		dr.SetSide(glance.Right)

@@ -807,3 +807,12 @@ func TextSize(p *Panel, key, text string) float32 {
 	}
 	return 0
 }
+
+// OnRestart stands in for starting the panel again, with the settings the
+// window was made with (spec 121).
+func OnRestart(p *Panel, made config.Config, restart func(screen string)) {
+	p.docking, p.restart = dockingOf(made), restart
+}
+
+// AgainArgs is the command line the panel starts itself again with.
+func AgainArgs(args []string) []string { return againArgs(args) }

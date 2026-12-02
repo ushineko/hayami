@@ -5,6 +5,8 @@ package desktop
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"sync"
 	"time"
 
@@ -26,9 +28,14 @@ const (
 	roomIface  = "io.ushineko.hayami.Room"
 	roomMethod = "Report"
 
+	// screenMethod is what the screen's name is reported to (spec 121).
+	screenMethod = "Screen"
+
 	holdName  = "hayami-hold-edge"
 	roomName  = "hayami-room"
 	yieldName = "hayami-yield"
+
+	screenName = "hayami-screen"
 )
 
 // scriptWait bounds one exchange with the compositor. KWin answers in a
@@ -49,9 +56,14 @@ library does when nobody tells it otherwise.
 type Drawer struct {
 	target kwin.Target
 
-	mu   sync.Mutex
-	conn *dbus.Conn
-	room chan [4]int32
+	// docked is whether the window is docked to an edge (spec 121). The
+	// compositor then keeps it in its corner, and no script may move it.
+	docked bool
+
+	mu     sync.Mutex
+	conn   *dbus.Conn
+	room   chan [4]int32
+	screen chan string
 }
 
 // NewDrawer builds the helper for the window of the app with the title.
@@ -60,9 +72,30 @@ func NewDrawer(appID, title string) *Drawer {
 	return &Drawer{target: kwin.Target{Class: appID, Caption: title}}
 }
 
-// roomReport is the object KWin calls with the room on each side.
+// NewDockedDrawer builds the helper for this program's docked window (spec
+// 121). It has no title to find it by, and KWin gives a layer surface the
+// name of the program's file as its class, not the app's ID: found on Plasma
+// 6.8, where a build called hayami-dev was a window of class hayami-dev.
+func NewDockedDrawer() *Drawer {
+	class := filepath.Base(os.Args[0])
+	if self, err := os.Executable(); err == nil {
+		class = filepath.Base(self)
+	}
+	return &Drawer{target: kwin.Target{Class: class, Untitled: true}, docked: true}
+}
+
+// roomReport is the object KWin calls with the room on each side, and with
+// the name of the window's screen.
 type roomReport struct {
 	report func(left, right, above, below int32)
+	screen func(name string)
+}
+
+// Screen is the D-Bus method the KWin script calls with the screen's name
+// (kwin.ReportScreenScript).
+func (r roomReport) Screen(name string) *dbus.Error {
+	r.screen(name)
+	return nil
 }
 
 // Report is the D-Bus method the KWin script calls, with the room to the
@@ -84,13 +117,21 @@ func (d *Drawer) connect() error {
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrNoKWin, err)
 	}
-	d.room = make(chan [4]int32, 1)
-	obj := roomReport{report: func(left, right, above, below int32) {
-		select {
-		case d.room <- [4]int32{left, right, above, below}:
-		default:
-		}
-	}}
+	d.room, d.screen = make(chan [4]int32, 1), make(chan string, 1)
+	obj := roomReport{
+		report: func(left, right, above, below int32) {
+			select {
+			case d.room <- [4]int32{left, right, above, below}:
+			default:
+			}
+		},
+		screen: func(name string) {
+			select {
+			case d.screen <- name:
+			default:
+			}
+		},
+	}
 	if err := conn.Export(obj, dbus.ObjectPath(roomPath), roomIface); err != nil {
 		return fmt.Errorf("%w: exporting the room object: %w", ErrNoKWin, err)
 	}
@@ -140,6 +181,35 @@ func (d *Drawer) Room(ctx context.Context) (Room, bool) {
 	}
 }
 
+// Screen is the name of the screen the window is on, its connector, or empty
+// when the compositor did not say (spec 121 R11).
+func (d *Drawer) Screen(ctx context.Context) string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.connect() != nil {
+		return ""
+	}
+	names := d.conn.Names()
+	if len(names) == 0 {
+		return ""
+	}
+	select {
+	case <-d.screen: // an answer nobody waited for
+	default:
+	}
+	ctx, cancel := context.WithTimeout(ctx, scriptWait)
+	defer cancel()
+	if err := d.run(ctx, screenName, kwin.ReportScreenScript(d.target, names[0], roomPath, roomIface, screenMethod), false); err != nil {
+		return ""
+	}
+	select {
+	case name := <-d.screen:
+		return name
+	case <-ctx.Done():
+		return ""
+	}
+}
+
 /*
 HoldEdge loads the script that keeps the edge away from the drawers where it
 is when the window's width changes, and reports whether the right edge is
@@ -158,6 +228,9 @@ before spec 100 quitting, can unload it or leave its own edge's under it. A
 load is a millisecond or two, at a drawer's first opening and an unfolding.
 */
 func (d *Drawer) HoldEdge(ctx context.Context, left bool) bool {
+	if d.docked {
+		return left
+	}
 	script := kwin.HoldLeftEdgeScript(d.target)
 	if left {
 		script = kwin.HoldRightEdgeScript(d.target)
@@ -180,6 +253,10 @@ is loaded would grow upwards. HoldEdge puts the edge's back after the panel
 unfolds.
 */
 func (d *Drawer) HoldCorner(ctx context.Context, right, bottom bool) bool {
+	if d.docked {
+		// The compositor keeps a docked window in its top corner.
+		return !bottom
+	}
 	if !bottom {
 		return d.hold(ctx, kwin.HoldTopCornerScript(d.target, right))
 	}
@@ -225,7 +302,7 @@ func (d *Drawer) Stop() {
 	if !anotherPanel(d.conn) {
 		ctx, cancel := context.WithTimeout(context.Background(), scriptWait)
 		defer cancel()
-		for _, name := range []string{holdName, roomName, yieldName} {
+		for _, name := range []string{holdName, roomName, yieldName, screenName} {
 			d.unload(ctx, name)
 		}
 	}

@@ -32,7 +32,9 @@ var edgeReturns = 300 * time.Millisecond
 func (p *Panel) buildTuck() {
 	pn := p.win.Panel()
 	pn.SetOnTuck(p.tuckChanged)
-	pn.SetTuckable(pn.CanTuck() || p.kit.desk.Asks(), p.askTuck)
+	// A docked panel has its corner already, and its strip stays reserved
+	// whatever is drawn in it (spec 121).
+	pn.SetTuckable(!p.docked() && (pn.CanTuck() || p.kit.desk.Asks()), p.askTuck)
 }
 
 // askTuck tucks the panel into the corner the room gives. On Plasma the room

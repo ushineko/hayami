@@ -23,6 +23,13 @@ func (*Drawer) Asks() bool { return DrawerAsksCompositor }
 // Room reports nothing: the design system reads the room itself.
 func (*Drawer) Room(context.Context) (Room, bool) { return Room{}, false }
 
+// NewDockedDrawer builds the helper for a docked window, which Windows does
+// not have yet (CanDock).
+func NewDockedDrawer() *Drawer { return &Drawer{} }
+
+// Screen reports nothing: no window is docked here yet.
+func (*Drawer) Screen(context.Context) string { return "" }
+
 // HoldEdge holds nothing: the window moves itself.
 func (*Drawer) HoldEdge(context.Context, bool) bool { return false }
 

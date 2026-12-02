@@ -126,6 +126,9 @@ func (w *Window) buildWindow(s *shell.Shell) fyne.CanvasObject {
 		widgets.DimWrapped("A click on a card opens its detail beside the panel: the processes behind "+
 			"a reading, the limits behind a meter. Press f in a list to filter it. Above or below "+
 			"puts the drawers in a column under or over the cards, for a panel down a side of the screen."))
+	if desktop.CanDock() {
+		items = append(items, w.dock(c)...)
+	}
 	if desktop.HidesForFullscreen {
 		items = append(items,
 			widget.NewSeparator(),
@@ -134,6 +137,53 @@ func (w *Window) buildWindow(s *shell.Shell) fyne.CanvasObject {
 				"panel's monitor. The panel comes back when you return to the desktop."))
 	}
 	return container.NewVBox(items...)
+}
+
+// dock is the panel docked to a side of the screen, and the gap above it
+// (spec 121 R1, R3). It is offered only where the desktop can do it.
+func (w *Window) dock(c config.Config) []fyne.CanvasObject {
+	labels := map[string]string{
+		config.DockOff:   "Off",
+		config.DockLeft:  "Left edge",
+		config.DockRight: "Right edge",
+	}
+	var names []string
+	for _, d := range config.Docks() {
+		names = append(names, labels[d])
+	}
+	edge := widget.NewSelect(names, nil)
+	edge.SetSelected(labels[c.DockOrOff()])
+	edge.OnChanged = func(name string) {
+		for key, label := range labels {
+			if label == name {
+				c := w.opts.Store.Config()
+				c.Dock = key
+				w.save(c)
+			}
+		}
+	}
+
+	value := widget.NewLabel(fmt.Sprintf("%d", c.DockGapOrDefault()))
+	value.Importance = widget.LowImportance
+	gap := widget.NewSlider(0, config.MaxDockGap)
+	gap.Step = 1
+	gap.SetValue(float64(c.DockGapOrDefault()))
+	gap.OnChanged = func(v float64) { value.SetText(fmt.Sprintf("%d", int(v))) }
+	gap.OnChangeEnded = func(v float64) {
+		c := w.opts.Store.Config()
+		c.DockGap = int(v)
+		w.save(c)
+	}
+
+	return []fyne.CanvasObject{
+		widget.NewSeparator(),
+		container.NewBorder(nil, nil, widget.NewLabel("Dock"), nil, edge),
+		widgets.DimWrapped("Keeps a strip down one side of the panel's screen for the panel. Maximized " +
+			"windows fit beside it, and the details open below the cards, over them."),
+		container.NewBorder(nil, nil, widget.NewLabel("Gap above"), value, gap),
+		widgets.DimWrapped("For a top panel that draws lower than the room it takes. " +
+			"Changing either of these restarts the panel."),
+	}
 }
 
 // setRule installs or removes the rule and says what happened.

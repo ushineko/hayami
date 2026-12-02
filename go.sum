@@ -47,8 +47,6 @@ github.com/fyne-io/oksvg v0.2.1-0.20260918172519-a9af55fa95d9 h1:owsdpq6a2KhaAA/
 github.com/fyne-io/oksvg v0.2.1-0.20260918172519-a9af55fa95d9/go.mod h1:dJ9oEkPiWhnTFNCmRgEze+YNprJF7YRbpjgpWS4kzoI=
 github.com/go-gl/gl v0.0.0-20260331235117-4566fea9a276 h1:IO5P06Pcj9K04d+l4nrf3c2U56+dAotIFG6u4P1wAHI=
 github.com/go-gl/gl v0.0.0-20260331235117-4566fea9a276/go.mod h1:9YTyiznxEY1fVinfM7RvRcjRHbw2xLBJ3AAGIT0I4Nw=
-github.com/go-gl/glfw/v3.4/glfw v0.1.0-pre.2 h1:ez76TQInhkDIMobWbOFcPJw6FeB7coXRAVZpKwF8NBg=
-github.com/go-gl/glfw/v3.4/glfw v0.1.0-pre.2/go.mod h1:T5Dn0JwIJOX1euPZ/iT4tq6nFYtmukjcYa7937HuYK8=
 github.com/go-quicktest/qt v1.101.1-0.20240301121107-c6c8733fa1e6 h1:teYtXy9B7y5lHTp8V9KPxpYRAVA7dozigQcMiBust1s=
 github.com/go-quicktest/qt v1.101.1-0.20240301121107-c6c8733fa1e6/go.mod h1:p4lGIVX+8Wa6ZPNDvqcxq36XpUDLh42FLetFU7odllI=
 github.com/go-text/render v0.2.1 h1:qwHhxqGUjjg4L0XyJWj7M7bpY75NZM+kBpv2Yfw5mcg=
@@ -140,10 +138,12 @@ github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWD
 github.com/stretchr/testify v1.12.1/go.mod h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg=
 github.com/ushineko/fyne/v2 v2.9.0-ushineko.6 h1:W8cP0dx4NrylXfGt4Ull7EBh4M+4k40aRwWhwiOkYe0=
 github.com/ushineko/fyne/v2 v2.9.0-ushineko.6/go.mod h1:Ln8ZvAooHIm6MoaljafK9fbFPpJoZLD+H41U8pW6VMY=
-github.com/ushineko/fynedesygn v0.1.127 h1:1zwQ34b2Smw8CFtFdmSVtA/Pzlc0ttaBRJeyUfszWmk=
-github.com/ushineko/fynedesygn v0.1.127/go.mod h1:R/zmlvr3AsetXgdLAeovW2NY5QMkeQt0h5MlR+DH78U=
+github.com/ushineko/fynedesygn v0.1.128-0.20261202223448-93a27ce640a8 h1:JePlvXTVoMuT10Z4mTNvzwr+GadeVWeXOslCo/oUuEQ=
+github.com/ushineko/fynedesygn v0.1.128-0.20261202223448-93a27ce640a8/go.mod h1:R/zmlvr3AsetXgdLAeovW2NY5QMkeQt0h5MlR+DH78U=
 github.com/ushineko/fynstall v0.2.6 h1:O29/X28KRxjLAO16Cuas5DmnT4RPxvlWEwO9S5Ao9QQ=
 github.com/ushineko/fynstall v0.2.6/go.mod h1:lQHMv843H2LvrE+3jlEgPAgjj5kKKKxkWNY6s7S3Ul8=
+github.com/ushineko/glfw/v3.4/glfw v0.1.0-pre.2.0.20261202085306-7f6182dd5640 h1:2vlnPt+IdX5fBnBa8iHEymobZ5ofkbLudeCkiqk7aPo=
+github.com/ushineko/glfw/v3.4/glfw v0.1.0-pre.2.0.20261202085306-7f6182dd5640/go.mod h1:T5Dn0JwIJOX1euPZ/iT4tq6nFYtmukjcYa7937HuYK8=
 github.com/ushineko/sanshoku v0.6.0 h1:WqZeWsicBUuR9H2XR3Eeh5A/AcYiCWnLjptETWcH9s0=
 github.com/ushineko/sanshoku v0.6.0/go.mod h1:fCmgH+mFCK66xoZEW7QST/5CLoXhezR6gNFGeT/1qWY=
 github.com/xo/terminfo v0.0.0-20220910002029-abceb7e1c41e h1:JVG44RsyaB9T2KIHavMF/ppJZNG9ZpyihvCd0w101no=

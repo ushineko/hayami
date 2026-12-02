@@ -695,7 +695,9 @@ func (d *compositor) HoldCorner(_ context.Context, right, bottom bool) bool {
 }
 
 func (d *compositor) Yield(context.Context) {}
-func (d *compositor) Stop()                 {}
+
+func (d *compositor) Screen(context.Context) string { return "DP-2" }
+func (d *compositor) Stop()                         {}
 
 func (d *compositor) asked() (rooms int, held []bool) {
 	d.mu.Lock()

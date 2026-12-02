@@ -280,3 +280,17 @@ func TestAHiddenClockStaysHidden(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"cooler", "clock"}, third.Config().Sections, "a moved clock was moved back")
 }
+
+// Spec 121 R1, R3. Dock is off, left or right, and anything else is off; a
+// gap that is unset or negative is none.
+func TestDockIsOffUnlessItNamesAnEdge(t *testing.T) {
+	for dock, want := range map[string]string{
+		"": config.DockOff, "off": config.DockOff, "top": config.DockOff,
+		"left": config.DockLeft, "right": config.DockRight,
+	} {
+		assert.Equal(t, want, config.Config{Dock: dock}.DockOrOff(), dock)
+	}
+	for gap, want := range map[int]int{-3: 0, 0: 0, 8: 8} {
+		assert.Equal(t, want, config.Config{DockGap: gap}.DockGapOrDefault())
+	}
+}
