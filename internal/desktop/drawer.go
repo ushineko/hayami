@@ -51,7 +51,7 @@ type Drawer struct {
 
 	mu   sync.Mutex
 	conn *dbus.Conn
-	room chan [2]int32
+	room chan [4]int32
 }
 
 // NewDrawer builds the helper for the window of the app with the title.
@@ -61,11 +61,14 @@ func NewDrawer(appID, title string) *Drawer {
 }
 
 // roomReport is the object KWin calls with the room on each side.
-type roomReport struct{ report func(left, right int32) }
+type roomReport struct {
+	report func(left, right, above, below int32)
+}
 
-// Report is the D-Bus method the KWin script calls.
-func (r roomReport) Report(left, right int32) *dbus.Error {
-	r.report(left, right)
+// Report is the D-Bus method the KWin script calls, with the room to the
+// left, right, above and below (kwin.ReportRoomAroundScript, spec 120).
+func (r roomReport) Report(left, right, above, below int32) *dbus.Error {
+	r.report(left, right, above, below)
 	return nil
 }
 
@@ -81,10 +84,10 @@ func (d *Drawer) connect() error {
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrNoKWin, err)
 	}
-	d.room = make(chan [2]int32, 1)
-	obj := roomReport{report: func(left, right int32) {
+	d.room = make(chan [4]int32, 1)
+	obj := roomReport{report: func(left, right, above, below int32) {
 		select {
-		case d.room <- [2]int32{left, right}:
+		case d.room <- [4]int32{left, right, above, below}:
 		default:
 		}
 	}}
@@ -101,21 +104,21 @@ func (*Drawer) Asks() bool { return DrawerAsksCompositor }
 
 /*
 Room is the room between the window and each edge of the area windows are
-placed in, in the compositor's logical pixels, and whether the compositor
-said. It is asked at each opening: the answer is one script loaded, run and
-unloaded.
+placed in, on all four sides, in the compositor's logical pixels, and whether
+the compositor said. It is asked at each opening: the answer is one script
+loaded, run and unloaded.
 */
-func (d *Drawer) Room(ctx context.Context) (left, right float32, ok bool) {
+func (d *Drawer) Room(ctx context.Context) (Room, bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.connect() != nil {
-		return 0, 0, false
+		return Room{}, false
 	}
 	// The connection's own name: the script calls this process back, and the
 	// well-known name belongs to whichever panel took it first.
 	names := d.conn.Names()
 	if len(names) == 0 {
-		return 0, 0, false
+		return Room{}, false
 	}
 	select {
 	case <-d.room: // an answer nobody waited for
@@ -123,14 +126,17 @@ func (d *Drawer) Room(ctx context.Context) (left, right float32, ok bool) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, scriptWait)
 	defer cancel()
-	if err := d.run(ctx, roomName, kwin.ReportRoomScript(d.target, names[0], roomPath, roomIface, roomMethod), false); err != nil {
-		return 0, 0, false
+	if err := d.run(ctx, roomName, kwin.ReportRoomAroundScript(d.target, names[0], roomPath, roomIface, roomMethod), false); err != nil {
+		return Room{}, false
 	}
 	select {
 	case got := <-d.room:
-		return float32(got[0]), float32(got[1]), true
+		return Room{
+			Left: float32(got[0]), Right: float32(got[1]),
+			Above: float32(got[2]), Below: float32(got[3]),
+		}, true
 	case <-ctx.Done():
-		return 0, 0, false
+		return Room{}, false
 	}
 }
 
@@ -160,17 +166,23 @@ func (d *Drawer) HoldEdge(ctx context.Context, left bool) bool {
 }
 
 /*
-HoldCorner loads the script that keeps a bottom corner of the window where it
-is while the window tucks into its square and unfolds again (spec 091,
-fynedesygn spec 081), the right corner when right is set, and reports whether
-it is held.
+HoldCorner loads the script that keeps a corner of the window where it is
+while the window tucks into its square and unfolds again (spec 091,
+fynedesygn spec 081), a bottom corner, the right one when right is set, and
+reports whether it is held. A column of drawers holds a corner while it is
+out too (spec 120): the bottom one above the cards, the top one below them
+(bottom false), the right one for a panel nearer the screen's right edge, so
+the column widens leftwards.
 
 It is loaded under the edge script's name and so in its place: the corner
 script holds the bottom edge as well, and a panel whose cards change while it
 is loaded would grow upwards. HoldEdge puts the edge's back after the panel
 unfolds.
 */
-func (d *Drawer) HoldCorner(ctx context.Context, right bool) bool {
+func (d *Drawer) HoldCorner(ctx context.Context, right, bottom bool) bool {
+	if !bottom {
+		return d.hold(ctx, kwin.HoldTopCornerScript(d.target, right))
+	}
 	return d.hold(ctx, kwin.HoldCornerScript(d.target, right))
 }
 

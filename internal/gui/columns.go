@@ -76,7 +76,11 @@ func (p *Panel) wantEms(d *drawer, src panel.Detailer, id string) float32 {
 	// The margins are what the drawer's own width has that its Available
 	// does not; a drawer in a filled row is drawn at another width, so its
 	// margins are the ones last read.
-	if !d.dr.Open() || !p.win.Panel().Filled() {
+	switch {
+	case p.win.Panel().Drawer().Side().Vertical():
+		// A column draws a drawer wider than its own width (spec 120).
+		p.kit.margins = d.dr.Margins()
+	case !d.dr.Open() || !p.win.Panel().Filled():
 		p.kit.margins = d.dr.WidthInEms()*text - d.dr.Available().Width
 	}
 	w := p.kit.margins + p.kit.name + 2*th.Size(fynetheme.SizeNamePadding) + monoWidth(th, chars)
@@ -99,9 +103,15 @@ reading.
 func (p *Panel) sizeDrawer(d *drawer, src panel.Detailer, id string) {
 	pn := p.win.Panel()
 	room, known := p.kit.room, p.kit.roomKnown
+	around := p.kit.around
 	p.kit.roomKnown = false
 	if !known {
 		room, known = pn.RoomHere()
+		around = glance.Room{}
+	}
+	if pn.Drawer().Side().Vertical() {
+		p.sizeInColumn(d, src, id, room, known, around)
+		return
 	}
 	limit := float32(glance.DrawerWidthInEms)
 	switch {
@@ -116,6 +126,37 @@ func (p *Panel) sizeDrawer(d *drawer, src panel.Detailer, id string) {
 	// one is cut to the room, but not below the usual width.
 	want := p.wantEms(d, src, id)
 	d.dr.SetWidthInEms(min(want, max(limit, glance.DrawerWidthInEms)))
+}
+
+/*
+sizeInColumn sets a drawer's height and width in a column above or below the
+cards (spec 120): the height DrawerHeightInEms as far as the room on the
+column's side takes it, by sizeDrawer's rules for a width; the width its
+list's want, as far as the room to the right of the cards takes it, since a
+column grows rightwards. Where the room to the right is not known (Windows,
+where the window reads only the column's own) the width is the want.
+*/
+func (p *Panel) sizeInColumn(d *drawer, src panel.Detailer, id string, room float32, known bool, around glance.Room) {
+	pn := p.win.Panel()
+	limit := float32(glance.DrawerHeightInEms)
+	switch {
+	case !d.dr.Open() && known:
+		limit = room
+	case d.dr.Open() && d.dr == pn.Outermost() && known:
+		limit = d.dr.HeightInEms() + room
+	case d.dr.Open():
+		limit = d.dr.HeightInEms()
+	}
+	d.dr.SetHeightInEms(min(glance.DrawerHeightInEms, limit))
+
+	want := p.wantEms(d, src, id)
+	if around.Right > 0 {
+		th, _ := p.theme()
+		text := th.Size(fynetheme.SizeNameText)
+		fits := (pn.CardsSize().Width + around.Right) / text
+		want = min(want, max(fits, glance.DrawerWidthInEms))
+	}
+	d.dr.SetWidthInEms(want)
 }
 
 // monoWidth is how wide n characters of a value are in the theme's monospace

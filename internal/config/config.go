@@ -97,8 +97,10 @@ type Config struct {
 
 	// DrawerSide is the side the detail drawer opens on (spec 060): "right",
 	// "left", or "auto" for whichever side of the panel the screen has room
-	// on. Empty is auto, which is what a settings file written before this
-	// field existed carries.
+	// on; or, in a column (spec 120), "below", "above", or "vertical" for
+	// whichever of the two the screen has room on. Empty is auto, which is
+	// what a settings file written before this field existed carries, and so
+	// is a value an older build does not know.
 	DrawerSide string `json:"drawerSide,omitempty"`
 
 	// X and Y are where the panel last was, in the compositor's coordinates.
@@ -175,16 +177,23 @@ const (
 	DrawerAuto  = "auto"
 	DrawerRight = "right"
 	DrawerLeft  = "left"
+	// DrawerVertical chooses above or below by the room, DrawerBelow and
+	// DrawerAbove name one: the drawers in a column (spec 120).
+	DrawerVertical = "vertical"
+	DrawerBelow    = "below"
+	DrawerAbove    = "above"
 )
 
 // DrawerSides are the sides in the order a chooser lists them.
-func DrawerSides() []string { return []string{DrawerAuto, DrawerRight, DrawerLeft} }
+func DrawerSides() []string {
+	return []string{DrawerAuto, DrawerRight, DrawerLeft, DrawerVertical, DrawerBelow, DrawerAbove}
+}
 
 // DrawerSideOrDefault is DrawerSide with the unset and the unknown resolved:
 // auto.
 func (c Config) DrawerSideOrDefault() string {
 	switch c.DrawerSide {
-	case DrawerRight, DrawerLeft:
+	case DrawerRight, DrawerLeft, DrawerVertical, DrawerBelow, DrawerAbove:
 		return c.DrawerSide
 	}
 	return DrawerAuto

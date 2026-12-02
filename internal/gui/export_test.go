@@ -690,6 +690,9 @@ func AsksNothing(p *Panel) bool {
 // ended up and not only where it was asked to be.
 func DrawerOnSide(p *Panel) glance.Side { return p.win.Panel().Drawer().Side() }
 
+// DrawerHeightInEms is the first drawer's height in a column, in ems.
+func DrawerHeightInEms(p *Panel) float32 { return p.win.Panel().Drawer().HeightInEms() }
+
 // Moved is what the position watcher calls when the compositor reports the
 // panel somewhere new.
 func Moved(p *Panel, store *config.Store, x, y, width int) { p.moved(store, x, y, width) }

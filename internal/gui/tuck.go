@@ -46,11 +46,11 @@ func (p *Panel) askTuck() {
 	desk := p.kit.desk
 	go func() {
 		ctx := context.Background()
-		left, right, _ := desk.Room(ctx)
+		r, _ := desk.Room(ctx)
 		corner := make(chan glance.Side, 1)
-		p.do(func() { corner <- pn.TuckCorner(left, right) })
+		p.do(func() { corner <- pn.TuckCorner(r.Left, r.Right) })
 		c := <-corner
-		held := desk.HoldCorner(ctx, c == glance.Right)
+		held := desk.HoldCorner(ctx, c == glance.Right, true)
 		p.do(func() {
 			pn.SetCornerHeld(held)
 			pn.Tuck(c)
@@ -88,13 +88,20 @@ func (p *Panel) holdEdgeAgain() {
 	}
 	pn := p.win.Panel()
 	desk, wait := p.kit.desk, edgeReturns
-	left := pn.Drawer().Side() == glance.Left
+	side, right := pn.Drawer().Side(), p.kit.columnRight
 	go func() {
 		time.Sleep(wait)
-		held := desk.HoldEdge(context.Background(), left)
+		var held bool
+		if side.Vertical() {
+			// A column keeps the corner it held (spec 120).
+			held = desk.HoldCorner(context.Background(), right, side == glance.Above)
+		} else {
+			held = desk.HoldEdge(context.Background(), side == glance.Left)
+		}
 		p.do(func() {
 			pn.SetCornerHeld(false)
-			pn.Drawer().SetEdgeHeld(held)
+			pn.Drawer().SetEdgeHeld(held && (side == glance.Left || (side.Vertical() && right)))
+			pn.Drawer().SetBottomHeld(held && side == glance.Above)
 		})
 	}()
 }

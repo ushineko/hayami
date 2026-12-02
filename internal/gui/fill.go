@@ -3,6 +3,8 @@ package gui
 import (
 	"context"
 	"time"
+
+	"github.com/ushineko/fynedesygn/glance"
 )
 
 /*
@@ -51,12 +53,12 @@ func (p *Panel) offerFill() {
 	gen, desk, settle := p.kit.fillGen, p.kit.desk, roomSettles
 	go func() {
 		time.Sleep(settle)
-		left, right, ok := desk.Room(context.Background())
+		r, ok := desk.Room(context.Background())
 		p.do(func() {
 			if gen != p.kit.fillGen || !ok || pn.Opened() == 0 {
 				return
 			}
-			pn.SetFillable(!pn.Fits(left, right), p.toggleFill)
+			pn.SetFillable(!pn.FitsIn(glance.Room(r)), p.toggleFill)
 		})
 	}()
 }
@@ -98,12 +100,12 @@ func (p *Panel) toggleFill() {
 	}
 	desk := p.kit.desk
 	go func() {
-		left, right, ok := desk.Room(context.Background())
+		r, ok := desk.Room(context.Background())
 		if !ok {
 			return
 		}
 		p.do(func() {
-			if pn.Fill(left, right) {
+			if pn.FillIn(glance.Room(r)) {
 				p.renderOpen()
 			}
 		})

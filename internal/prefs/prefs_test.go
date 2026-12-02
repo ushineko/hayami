@@ -228,6 +228,34 @@ func windowSection(w *prefs.Window) (checks, labels []string, sliders int) {
 	return checks, labels, sliders
 }
 
+// Spec 120 R2. The drawer side chooser offers the six sides in the order of
+// the setting, and the one chosen reaches the store.
+func TestTheDrawerSideChooserOffersSixAndSavesOne(t *testing.T) {
+	withRules(t, false)
+	testenv.Config(t, t.TempDir())
+	a := test.NewApp()
+	t.Cleanup(a.Quit)
+	s := store(t, "")
+	w := prefs.New(a, prefs.Options{SettingsPath: shellSettings(t), Store: s})
+	w.Shell().Select("Window")
+
+	var side *widget.Select
+	for _, o := range test.LaidOutObjects(w.Shell().Window.Content()) {
+		if sel, ok := o.(*widget.Select); ok && slices.Contains(sel.Options, "Below") {
+			side = sel
+		}
+	}
+	require.NotNil(t, side, "the Window section offers no drawer side")
+	assert.Equal(t, []string{
+		"Beside, where there is room", "Right", "Left",
+		"Above or below, where there is room", "Below", "Above",
+	}, side.Options)
+	assert.Equal(t, "Beside, where there is room", side.Selected)
+
+	side.SetSelected("Above")
+	assert.Equal(t, config.DrawerAbove, s.Config().DrawerSide)
+}
+
 // AC10. The opacity chosen here reaches the store, because it is the value
 // that survives a restart — the menu's does not.
 func TestTheOpacityFromThePreferencesIsSaved(t *testing.T) {
