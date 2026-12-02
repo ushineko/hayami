@@ -1,0 +1,136 @@
+# 121 — the panel docked to a side of the screen
+
+**Issue**: #436
+
+## Status: INCOMPLETE
+
+## Executive Summary
+
+(Filled in before the PR.)
+
+## Context
+
+With drawers above and below (spec 120) the panel can be a strip down one
+side of the screen. It still floats: a maximized window covers it, or it
+covers the edge of the maximized window. The operator wants a "hybrid dock".
+In this mode the panel holds the left or right edge of a screen, and the
+system leaves that strip out of the area windows are maximized into, as it
+does for a taskbar. The panel keeps the rest of its glance behaviour: cards,
+drawers, the small right-click menu.
+
+Each platform does this differently, and on Plasma the mechanism is not known
+yet. This spec therefore starts with a spike, and its mechanism requirements
+are settled by the spike's results with the operator.
+
+Decided with the operator (2026-12-01):
+
+- **Spike both Plasma mechanisms**, XWayland with a strut and layer-shell,
+  and choose after seeing both on the desk.
+- **Overlay.** The reserved strip is the cards' width and does not change. A
+  drawer wider than the strip opens over the windows beside it (spec 120 R5
+  widens the column), so maximized windows do not move when a drawer opens.
+
+## The spike
+
+Each experiment is a throwaway branch and a note in this section: what was
+tried, what the desk showed, and a screenshot where it is visual. None of it
+is merged.
+
+| # | Platform | Mechanism | What it costs | Open question |
+|---|----------|-----------|---------------|---------------|
+| S1 | Plasma | Run the panel under XWayland (GLFW's X11 platform, chosen at start) and set `_NET_WM_STRUT_PARTIAL` and `_NET_WM_WINDOW_TYPE_DOCK` with Xlib, as `opacity_x11.go` writes a property now | Little code; the panel is an X11 client only while docked | Does KWin 6.8 honour the strut from an XWayland client in the work area that maximize uses? How does the panel look at the desk's fractional scale? Do the KWin position, room and edge scripts still find the window? |
+| S2 | Plasma | `zwlr_layer_shell_v1` with an exclusive zone, anchored to the edge | A layer-shell path in a fork of go-gl/glfw and a window hint through the Fyne fork; may be large | Does KWin offer layer-shell to an ordinary client? Can GLFW's Wayland backend make a layer surface without breaking Fyne's driver? How do the drawer resizes and the context menu behave on a layer surface? |
+| S3 | Windows | AppBar (`SHAppBarMessage`: `ABM_NEW`, `ABM_QUERYPOS`, `ABM_SETPOS`, `ABN_POSCHANGED`) | Small; well documented | Interaction with the full-screen hiding (spec 051) and with the panel's own move logic |
+
+S3 is expected to work and is checked mainly so the requirements below are
+written against both platforms. A mechanism the operator rejects, or one
+that does not work, is recorded as rejected under Alternatives Considered.
+
+## Requirements
+
+(Provisional; settled with the operator after the spike.)
+
+- R1 A setting **Dock**: off (default), left edge, right edge. Turning it on
+  docks the panel to that edge of the screen it is on and selects the
+  vertical layout (spec 120). Turning it off puts the panel back where it was
+  before docking.
+- R2 **Docked, the panel reserves a strip** of the cards' width, the full
+  height of its screen, on that edge. Maximized windows on that screen fit
+  beside the strip and are not covered.
+- R3 **The strip does not change with a drawer** (overlay). A drawer wider
+  than the strip draws over the windows beside it and gives them no new
+  room; a maximized window does not move when a drawer opens or closes.
+- R4 Docked, the panel cannot be dragged off the edge. Moving it to another
+  screen is done in the preferences window (or by turning the dock off),
+  depending on what the mechanism allows.
+- R5 Docked, the drawers open below the cards (the cards sit at the top of
+  the strip) and Fill reaches the bottom of the work area.
+- R6 The full-screen behaviour is unchanged: on Plasma a full-screen window
+  covers the panel; on Windows the panel hides for one (spec 051).
+- R7 Quitting or crashing gives the strip back. On Windows the AppBar is
+  removed on exit and the system drops it when the process dies; on Plasma
+  the strut or exclusive zone goes with the window.
+- R8 Where the mechanism is missing (another compositor, an X11-only session
+  without the property, a failed spike path), the Dock setting is not offered
+  and the panel floats as now.
+
+## Acceptance Criteria
+
+(Provisional; to be firmed up after the spike.)
+
+- [ ] The spike's results for S1, S2 and S3 are recorded in this spec with
+      screenshots, and the operator has chosen the Plasma mechanism.
+- [ ] Real window, Plasma: docked on the right, a maximized window's right
+      edge is the strip's left edge (geometry from a screenshot; falsified by
+      docking with no reservation).
+- [ ] Real window, Plasma: opening and closing a wide drawer while docked
+      does not move the maximized window (R3).
+- [ ] Real window, Windows VM: the same two checks.
+- [ ] Quitting the panel gives the strip back: a maximized window spans the
+      screen again (R7), on both platforms.
+- [ ] Undocking puts the panel back where it was (R1).
+- [ ] The setting is not offered where the mechanism is missing (R8), as a
+      unit test on the capability check.
+- [ ] `docs/architecture.md` and `docs/threat-model.md` updated; a changelog
+      line under `### Unreleased`.
+
+## Risks & Assumptions
+
+- **S1 changes how the panel is drawn on Plasma** while docked (X11 instead
+  of native Wayland), which may cost crispness at fractional scale and may
+  break assumptions in the KWin scripts that match the window.
+- **S2 may grow the Fyne/GLFW fork** that spec 119 just rebased; a larger
+  fork costs every later rebase. The fork is not to be upstreamed without
+  the operator asking (standing decision).
+- The work area is per screen; a dock on a screen that is switched off at
+  night (the main monitor) moves with the panel, as KWin moves windows now.
+- Rollback: revert the PR; the setting resolves to off in an older build.
+
+## Threat model delta
+
+B5 (what hayami does outside itself): docked, the panel changes the area
+other programs' windows are maximized into. It does so only while the person
+has docking on and only on its own screen edge; the mechanism (strut,
+exclusive zone, AppBar) is the system's own and is released with the window.
+The threat model's B5 section gains a paragraph in the same PR. No helper,
+credential or privilege is involved.
+
+## Test strategy
+
+Set after the spike: real-window geometry on Plasma and the Windows VM is
+the core, falsified once each by docking without a reservation.
+
+## E2E Test Plan
+
+Set after the spike. At minimum: dock right on the desk, maximize a browser,
+open three drawers, Fill, undock, quit; the same on the Windows VM.
+
+### Prod visibility
+
+A desktop program with no telemetry: checked on the desk and on the Windows
+VM.
+
+## Gaps found
+
+- fynedesygn: a way for a glance window to reserve an edge, per platform, with
+  the Plasma path chosen by the spike; possibly a GLFW/Fyne fork change (S2).
