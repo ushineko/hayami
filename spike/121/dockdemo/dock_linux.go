@@ -9,8 +9,8 @@ import (
 
 // beforeWindow docks through the patched GLFW: the switch is read when the
 // window is made.
-func beforeWindow(edge string, zone, top int) {
-	os.Setenv("GLFW_SPIKE_LAYER", fmt.Sprintf("%s:%d:%d", edge, zone, top))
+func beforeWindow(edge string, zone, top int, output string) {
+	os.Setenv("GLFW_SPIKE_LAYER", fmt.Sprintf("%s:%d:%d:%s", edge, zone, top, output))
 	os.Setenv("FYNE_PLATFORM", "wayland")
 }
 

@@ -34,7 +34,8 @@ Decided with the operator (2026-12-01):
 
 Each experiment is a throwaway branch and a note in this section: what was
 tried, what the desk showed, and a screenshot where it is visual. None of it
-is merged.
+is merged. The spike's code (the GLFW patch as a script, the example, and the
+KWin probes) is kept on the branch `spike/dock`, under `spike/121`.
 
 | # | Platform | Mechanism | What it costs | Open question |
 |---|----------|-----------|---------------|---------------|
@@ -105,7 +106,7 @@ operator:
   its window is 62 tall, and its colour ran to about 54 while the strip
   touched it (a floating panel, judging by the extra height). A top
   margin on the layer surface moves the strip down. Measuring it was tried
-  and dropped: a KWin script (`spike/121/gap.js`) took the reach of the
+  and dropped: a KWin script (`spike/121/gap.js` on the spike branch) took the reach of the
   panels' windows, 16 here, and left a visible gap, because the window
   includes room the bar does not always draw in. Later runs showed the
   overlap comes and goes: at margins of 0, 1, 8 and 16 the bar's colour

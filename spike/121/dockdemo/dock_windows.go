@@ -63,7 +63,7 @@ type monitorInfo struct {
 	Flags uint32
 }
 
-func beforeWindow(edge string, zone, top int) {
+func beforeWindow(edge string, zone, top int, _ string) {
 	dockEdge, dockZone, dockTop = edge, zone, top
 }
 

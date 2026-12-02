@@ -22,9 +22,10 @@ func main() {
 	edge := flag.String("edge", "right", "right or left")
 	zone := flag.Int("zone", 240, "reserved strip, in logical units; 0 floats over windows")
 	top := flag.Int("top", 0, "gap below the top of the work area, in logical units")
+	output := flag.String("output", "", "screen to dock on, by connector name (Plasma); empty lets the compositor choose")
 	flag.Parse()
 
-	beforeWindow(*edge, *zone, *top)
+	beforeWindow(*edge, *zone, *top, *output)
 
 	a := app.NewWithID("io.ushineko.dockdemo")
 	w := newWindow(a)
@@ -90,7 +91,7 @@ func main() {
 
 	w.SetContent(container.NewVBox(
 		widget.NewLabelWithStyle("Docked "+*edge, fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
-		widget.NewLabel(fmt.Sprintf("strip %d units", *zone)),
+		widget.NewLabel(fmt.Sprintf("strip %d units %s", *zone, *output)),
 		clock,
 		entry,
 		typed,

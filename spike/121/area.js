@@ -2,7 +2,7 @@
 const out = [];
 for (const w of workspace.stackingOrder) {
     if (!w.normalWindow && !w.dock) continue;
-    out.push(`${w.resourceClass} dock=${w.dock} x11=${!!w.windowId} strut=${JSON.stringify(w.strut || null)} ` +
+    out.push(`${w.resourceClass} on=${w.output ? w.output.name : "?"} max=${w.maximizeMode || 0} dock=${w.dock} x11=${!!w.windowId} strut=${JSON.stringify(w.strut || null)} ` +
         `frame=${w.frameGeometry.x},${w.frameGeometry.y} ${w.frameGeometry.width}x${w.frameGeometry.height}`);
 }
 for (const o of workspace.screens) {
