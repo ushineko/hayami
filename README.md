@@ -114,6 +114,16 @@ order; filling gives it the rest. A drawer's width is decided when it opens,
 so no reading resizes it. `hayami-tui detail cooler/cpu` prints every
 column, and `--json` carries them.
 
+**Above or below.** A panel down one side of the screen has no room beside
+it. Choose **Above or below** for the detail drawer on the Window page of
+Preferences and the drawers open in a column under the cards, or over them
+when the panel is low on the screen; **Below** and **Above** name one. The column is one width:
+the cards widen to the widest drawer while it is open, towards the side of
+the screen with room. Each drawer is a fixed height, held to the room on
+its side, and Fill makes them taller until the panel reaches the top or
+bottom of the screen. The cards stay where they are on the screen. Plasma
+and Windows only.
+
 The Memory drawer sums up the machine over its list: the memory used of the
 total, with a bar, what is available, the cache (buff/cache on Linux, the
 system cache on Windows), and the swap or the page file in use of its size,
@@ -855,6 +865,12 @@ MIT. See
 
 ### Unreleased
 
+- **Added**: the detail drawers can open above or below the cards, in a
+  column, for a panel down a side of the screen: Above or below by the room,
+  Below or Above, on the Window page of Preferences. The column is as wide
+  as its widest drawer, each drawer a fixed height held to the room, Fill
+  reaches the top or bottom of the screen, and the cards stay where they are
+  (spec 120, #435).
 - **Changed**: the panel builds on the Fyne fork's `v2.9.0-ushineko.5`, a
   newer Fyne base with fixes for fonts kept after a theme change, widgets
   held for a minute after they leave the window, fallback fonts parsed before

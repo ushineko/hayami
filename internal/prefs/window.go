@@ -124,7 +124,8 @@ func (w *Window) buildWindow(s *shell.Shell) fyne.CanvasObject {
 		widget.NewSeparator(),
 		container.NewBorder(nil, nil, widget.NewLabel("Detail drawer"), nil, side),
 		widgets.DimWrapped("A click on a card opens its detail beside the panel: the processes behind "+
-			"a reading, the limits behind a meter. Press f in a list to filter it."))
+			"a reading, the limits behind a meter. Press f in a list to filter it. Above or below "+
+			"puts the drawers in a column under or over the cards, for a panel down a side of the screen."))
 	if desktop.HidesForFullscreen {
 		items = append(items,
 			widget.NewSeparator(),
