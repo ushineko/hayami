@@ -2,11 +2,18 @@
 
 **Issue**: #435
 
-## Status: INCOMPLETE
+## Status: COMPLETE
 
 ## Executive Summary
 
-(Filled in before the PR.)
+The detail drawers can open above or below the cards, in a column, for a
+panel down a side of the screen: three new drawer sides, Above or below by
+the room, Below and Above. The compositor is asked for the room on four
+sides, a column holds a corner of the window on Plasma so the cards stay put,
+and each drawer's height is held to the room. Built on fynedesygn 0.1.127
+(spec 089); tried on Plasma 6.8 and Windows 11. A reviewer should look first
+at `placeDrawer` in `internal/gui/drawer.go` and `sizeInColumn` in
+`internal/gui/columns.go`.
 
 ## Context
 
@@ -118,7 +125,7 @@ and hayami does not lay drawers out itself.
 - [x] Real window, Plasma: Shift-click adds a second and third drawer in the
       column until the room runs out; Fill reaches the edge; a second press
       puts them back.
-- [ ] Real window, Windows VM: the same for below and above.
+- [x] Real window, Windows VM: the same for below and above.
 - [x] A reading arriving in an open vertical drawer does not change the
       window's size (real-window test, measured across several polls).
 - [x] With each beside choice the existing drawer tests and real-window
@@ -200,6 +207,23 @@ row does, moved the cards. With a drawer open for 18 seconds of readings the
 window stayed 361.3 by 717.3. Fill was offered on the outermost of four
 drawers above, with 50 units left under the top bar, and took the window to
 it.
+
+On Windows 11 (the VM, one screen of 3840 by 2160 at 150 %, work area
+0,0-3840,2088), the same build cross-compiled with mingw and run from a
+throwaway settings directory. Geometry in device pixels from `GetWindowRect`,
+clicks injected from the host through QEMU. The window moves itself and reads
+the room on four sides.
+
+| Case | Closed | Open | Closed again |
+|---|---|---|---|
+| Above, bottom right | 3470,1524 370x568 | 3296,1210 544x882 | 3470,1524 |
+| Above, four drawers, Fill, Unfill, close all | 3470,1524 | top 270; filled 0; unfilled 270 | 3470,1524 |
+| Below, top left, two drawers | 100,100 370x568 | 100,100 544x1195 | 100,100 |
+| Beside (auto), bottom right, two drawers on the left | 3470,1524 | 2356,1524 1484x568 | 3470,1524 |
+
+The column widened leftwards at the right edge with the right edge at 3840
+and the bottom at 2092 throughout; a drawer open for 15 seconds of readings
+left the window at 544 by 882.
 
 ## Gaps found
 
