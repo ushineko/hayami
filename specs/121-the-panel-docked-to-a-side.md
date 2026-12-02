@@ -174,8 +174,9 @@ invisible border on each side.
 
 ## Requirements
 
-Settled from the spike's results. **Open** marks a choice for the operator
-before implementation starts.
+Settled from the spike's results, and the three choices left after it with
+the operator (2026-12-02): a change restarts the panel on both platforms,
+the strip follows the docked screen, and a hidden panel keeps its strip.
 
 ### The setting
 
@@ -194,8 +195,9 @@ before implementation starts.
 - R4 **A change to Dock or to the gap applies by restarting the panel.** A
   Wayland window cannot change its role from an ordinary window to a layer
   surface, so on Plasma the window has to be made again; Windows does the
-  same, so the two behave alike. The preferences window says so beside the
-  setting. *Open*: on Windows the AppBar could be changed live.
+  same, so the two behave alike, although its AppBar could be changed live
+  (decided with the operator). The preferences window says so beside the
+  setting.
 
 ### Docked
 
@@ -224,15 +226,16 @@ before implementation starts.
   reserved on that screen only; maximized windows on the other screens are
   untouched. If that screen is gone at a start, or goes while the panel
   runs (the main monitor is switched off at night), it docks on the
-  remaining screen and moves back when the named one returns. *Open*:
-  whether the strip should instead follow the primary screen.
+  remaining screen and moves back when the named one returns. It follows
+  the docked screen, not the primary one (decided with the operator).
 - R12 **Hiding.** On Windows the panel still hides for a full-screen app
   (spec 051), and the strip stays reserved while it is hidden, so maximized
   windows do not jump. On Plasma a full-screen window has to cover the
   docked panel, as it covers a floating one now; if it does not, the panel
-  hides for one as on Windows. *Open*: on Plasma a hidden layer surface gives
-  its strip back (found in the spike); keeping it would mean leaving the
-  surface mapped but empty.
+  hides for one as on Windows. **A hidden docked panel keeps its strip on
+  both platforms** (decided with the operator): on Plasma, where a hidden
+  layer surface gave its strip back in the spike, the surface stays mapped
+  while hidden, drawing nothing and taking no input (R18).
 - R13 **Quitting or crashing gives the strip back**: on Plasma the layer
   surface goes with the connection; on Windows the AppBar is removed on a
   close and the shell drops it when the process dies (both found in the
@@ -255,8 +258,10 @@ before implementation starts.
   in its `go.mod`, makes the panel's window a `zwlr_layer_surface_v1` on
   the top layer when an environment variable names the edge, the strip's
   width, the gap and the screen. The variable is set by hayami before the
-  window is made; Fyne and its fork are unchanged. The surface stays a
-  layer surface across hide and show, is anchored to the top corner of the
+  window is made; Fyne and its fork are unchanged. Hiding the window leaves
+  the surface mapped, with a fully transparent buffer and an empty input
+  region, so the strip stays (R12); showing it draws again. The surface is
+  anchored to the top corner of the
   edge with `set_exclusive_edge`, takes keyboard focus on demand, and asks
   for the named screen's `wl_output`. When the compositor closes it (its
   screen went), GLFW makes it again on the remaining screen rather than
@@ -277,7 +282,8 @@ before implementation starts.
 - [x] The spike's results for S1, S2 and S3 are recorded in this spec with
       screenshots, and the operator has chosen the Plasma mechanism
       (layer-shell; XWayland dropped).
-- [ ] The open questions in R4, R11 and R12 are settled with the operator.
+- [x] The open questions in R4, R11 and R12 are settled with the operator
+      (restart, follow the docked screen, keep the strip while hidden).
 - [ ] `config`: Dock resolves off, left and right, and anything else to
       off; the gap resolves to 0 when unset or negative (unit tests).
 - [ ] The capability check offers Dock on a session with layer-shell v5 and
@@ -287,7 +293,9 @@ before implementation starts.
 - [ ] GLFW fork: a test program in the fork's CI builds; on the desk, the
       window is a layer surface with the exclusive zone asked for, stays one
       across hide and show (falsified by the first-window-only patch, which
-      lost it), and is made again on another screen when its own goes.
+      lost it), keeps its strip while hidden (the maximize area is
+      unchanged across a hide; falsified by the spike's patch, which gave it
+      back), and is made again on another screen when its own goes.
 - [ ] Real window, Plasma, docked right: a maximized window's right edge is
       the strip's left edge, from KWin's geometry and a screenshot
       (falsified by docking with an exclusive zone of 0).
@@ -340,6 +348,11 @@ before implementation starts.
   Plasma the desk showed a named secondary screen and its shared edge
   working (Results); on Windows an AppBar on a secondary monitor is assumed
   from the documentation and is checked by an AC.
+- **Keeping a hidden surface mapped was not tried in the spike.** A
+  transparent buffer with an empty input region is assumed to keep the
+  exclusive zone without being seen or catching clicks; the GLFW AC checks
+  it. GLFW's hide unmaps today, and Fyne's hide calls it, so the change is
+  in the fork's hide path for a layer surface only.
 - **A screen going away** closes the layer surface. GLFW turning that into a
   close request would quit the panel; R18 makes it a move instead, and an
   AC checks it.
