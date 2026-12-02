@@ -46,6 +46,52 @@ S3 is expected to work and is checked mainly so the requirements below are
 written against both platforms. A mechanism the operator rejects, or one
 that does not work, is recorded as rejected under Alternatives Considered.
 
+### Results (2026-12-01)
+
+On the second Plasma 6.8.2 desktop (one screen of 2560 by 1440 at 1.5, a
+top bar of 46 units), the panel built from `main` on the Fyne fork's
+`v2.9.0-ushineko.6`. Maximize area and window geometry read from KWin by a
+script (`workspace.clientArea(KWin.MaximizeArea, …)`), in logical units.
+
+**S1, XWayland: dropped.** The desk runs no X11 clients, and the operator
+ruled XWayland out. Before it was stopped: `FYNE_PLATFORM=x11` runs the
+panel under XWayland, crisp at 1.5, but its class is `hayami` and not
+`io.ushineko.hayami`, so the window rule and every KWin script lose it.
+`_NET_WM_WINDOW_TYPE_DOCK` and `_NET_WM_STRUT_PARTIAL` set on the mapped
+window made KWin call it a dock but left the maximize area at 2560 by 1394.
+
+**S2, layer-shell: works.** KWin offers `zwlr_layer_shell_v1` version 5 to
+an ordinary client. A throwaway copy of `go-gl/glfw` v3.4 (about 100 lines
+in `wl_init.c`, `wl_platform.h` and `wl_window.c`, plus the protocol's
+generated code) makes the first window shown a layer surface on the top
+layer. It is anchored top and right, with
+`set_exclusive_edge(right)` and an exclusive zone of the cards' width (240),
+and keyboard interactivity on demand. It has no change to Fyne or to
+hayami. It is switched on by an environment variable.
+
+| Step | Panel | Maximize area | A maximized browser |
+|---|---|---|---|
+| Floating, before | 2320,935 240x505 | 0,46 2560x1394 | 2560 wide |
+| Docked right | 2320,46 240x508 | 0,46 2320x1394 | 0,46 2320x1394 |
+| A drawer open below | 2199,46 361x717 | 0,46 2320x1394 | unchanged |
+| Drawer closed | 2320,46 240x508 | 0,46 2320x1394 | unchanged |
+| Quit (SIGTERM) | gone | 0,46 2560x1394 | 2560 wide again |
+| Killed (SIGKILL) | gone | 0,46 2560x1394 | 2560 wide again |
+
+- The surface sits under the top bar without being asked: KWin lays it out
+  inside the other exclusive zones.
+- The corner anchor does what the KWin corner scripts do for a floating
+  column: the drawer grows the window down and to the left over the
+  browser (overlay, R3). No script is needed.
+- The right-click menu opens and works; Preferences opens as an ordinary
+  window under its own app ID; translucency is kept.
+- The layer surface is not found by app ID (KWin names it after the
+  executable), so the room report and Fill have nothing to ask. Docked, the
+  room is known without asking: the strip runs from the top bar to the
+  bottom of the screen. Fill was not tried.
+
+S3 (Windows AppBar) is not run yet.
+
 ## Requirements
 
 (Provisional; settled with the operator after the spike.)
