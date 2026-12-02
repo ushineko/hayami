@@ -1143,6 +1143,10 @@ stops each. A review starts by reading these.
   canvas only by the walk that follows each renderer's `Objects()`, the same
   walk the sweep makes, so what it drops is no longer drawn. A renderer kept
   past `Destroy` was already possible at the minute's expiry.
+- The move to `v2.9.0-ushineko.6`: one commit past `.5`, a check that an RGBA
+  image's pixel slice covers its size before GL reads it, and a test. It adds
+  no `init`, process, network or file write. The tag resolves to the same
+  commit locally and on GitHub, and its hash matches `go.sum`.
 - The dependency moves: hayami already requires newer `golang.org/x` modules
   than the fork, so the fork's changes there do not change its build.
 

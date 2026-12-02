@@ -96,6 +96,7 @@ require (
 //     out of a window at the next sweep rather than a minute later;
 //   - golang.org/x/image at v0.43.0, past four TIFF decoder advisories;
 //   - a picture no bigger than where it is drawn is not resampled;
-//   - fallback fonts are parsed when a rune needs them, not with every style.
+//   - fallback fonts are parsed when a rune needs them, not with every style;
+//   - an RGBA image with fewer pixels than its size is not uploaded to GL.
 // Drop this for the first tagged Fyne release that carries them all.
-replace fyne.io/fyne/v2 => github.com/ushineko/fyne/v2 v2.9.0-ushineko.5
+replace fyne.io/fyne/v2 => github.com/ushineko/fyne/v2 v2.9.0-ushineko.6
