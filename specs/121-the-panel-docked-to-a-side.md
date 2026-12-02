@@ -116,7 +116,39 @@ operator:
   default 0 (flush with what the panels reserve), for a desktop whose panel
   draws below its reservation. No measuring script.
 
-S3 (Windows AppBar) is not run yet.
+**S3, Windows AppBar: works.** On Windows 11 (the VM, one screen of 3840
+by 2160 at 150 %, taskbar at the bottom), the same example cross-compiled
+with mingw, as a frameless window. It registers with `ABM_NEW`, asks for a
+strip of 240 units (360 pixels) down the edge with `ABM_QUERYPOS`, sets it
+with `ABM_SETPOS`, and moves itself into the strip's top corner, on top.
+Geometry in device pixels from `GetWindowRect` and the monitor's work area;
+the maximized window is Notepad, whose rectangle includes 11 pixels of
+invisible border on each side.
+
+| Step | Demo | Work area | Maximized Notepad |
+|---|---|---|---|
+| Before | none | 0,0-3840,2088 | -11,-11 3862x2110 |
+| Docked right | 3480,0 360x540 | 0,0-3480,2088 | -11,-11 3502x2110 |
+| Widened (overlay) | 3120,0 720x540 | 0,0-3480,2088 | unchanged |
+| Narrowed | 3480,0 360x540 | 0,0-3480,2088 | unchanged |
+| Hidden for 3 s | not visible | 0,0-3480,2088 | unchanged |
+| Closed (WM_CLOSE) | gone | 0,0-3840,2088 | 3862 wide again |
+| Killed (TerminateProcess) | gone | 0,0-3840,2088 | 3862 wide again, within 2 s |
+| Docked left | 0,0 360x540 | 360,0-3840,2088 | 349,-11 3502x2110 |
+
+- The shell trims the strip to stop at the taskbar (`ABM_QUERYPOS` gave a
+  bottom of 2088).
+- **A race at docking.** The window moved itself before the shell had
+  applied the new work area, and the shell then moved it back inside the
+  work area, beside the strip (3120 on the right, 360 on the left). A second
+  placement a second later fixes it in the example. The real thing places
+  the window again on `ABN_POSCHANGED`, which needs the AppBar's callback
+  message, and so a hook on GLFW's window procedure.
+- **Hidden, Windows keeps the strip**; Plasma gives it back. Keeping it is
+  the better of the two for a panel that hides for a full-screen app,
+  because maximized windows do not jump.
+- Not tried: the full-screen hiding (spec 051) against `ABN_FULLSCREENAPP`,
+  a second monitor, and typing into the example on Windows.
 
 ## Requirements
 
