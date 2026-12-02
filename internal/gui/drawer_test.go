@@ -17,6 +17,7 @@ import (
 	"github.com/ushineko/fynedesygn/glance"
 
 	"github.com/ushineko/hayami/internal/config"
+	"github.com/ushineko/hayami/internal/desktop"
 	"github.com/ushineko/hayami/internal/gui"
 	"github.com/ushineko/hayami/internal/panel"
 	"github.com/ushineko/hayami/internal/view"
@@ -658,21 +659,22 @@ func TestAPanelBuiltWithoutADeskAsksNothing(t *testing.T) {
 // compositor is a Desk of the test's: the room it reports, and what it was
 // asked.
 type compositor struct {
-	mu          sync.Mutex
-	left, right float32
-	answers     bool
-	rooms       int
-	held        []bool
-	corners     []bool
+	mu           sync.Mutex
+	left, right  float32
+	above, below float32
+	answers      bool
+	rooms        int
+	held         []bool
+	corners      []bool
 }
 
 func (d *compositor) Asks() bool { return true }
 
-func (d *compositor) Room(context.Context) (float32, float32, bool) {
+func (d *compositor) Room(context.Context) (desktop.Room, bool) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.rooms++
-	return d.left, d.right, d.answers
+	return desktop.Room{Left: d.left, Right: d.right, Above: d.above, Below: d.below}, d.answers
 }
 
 func (d *compositor) HoldEdge(_ context.Context, on bool) bool {
@@ -787,6 +789,71 @@ func TestANamedSideDoesNotAskForTheRoom(t *testing.T) {
 	assert.Zero(t, rooms)
 	assert.Equal(t, []bool{true}, held)
 	assert.Equal(t, glance.Left, gui.DrawerOnSide(p))
+}
+
+// Spec 120 R3, R4. Above or below asks the compositor for the room on each
+// side and opens where it fits: below with the left edge held, as a right
+// drawer is; above with the bottom-left corner held, so the cards stay put.
+func TestAColumnOpensWhereTheRoomIs(t *testing.T) {
+	for _, c := range []struct {
+		name         string
+		above, below float32
+		want         glance.Side
+		held         []bool
+		corners      []bool
+	}{
+		{"room below", 10, 5000, glance.Below, []bool{false}, nil},
+		{"room above only", 5000, 10, glance.Above, nil, []bool{false}},
+	} {
+		d := &compositor{left: 5000, right: 5000, above: c.above, below: c.below, answers: true}
+		p, await := deskPanel(t, d, coolerDetails())
+		conf := config.Default()
+		conf.DrawerSide = config.DrawerVertical
+		conf.Sections = []string{"cooler"}
+		p.Apply(conf)
+
+		gui.Tap(p, "cooler", "cpu", -1)
+		await("the drawer to open", func() bool { return gui.DrawerOpen(p) })
+
+		rooms, held := d.asked()
+		d.mu.Lock()
+		corners := append([]bool(nil), d.corners...)
+		d.mu.Unlock()
+		assert.Equal(t, 1, rooms, c.name)
+		assert.Equal(t, c.held, held, c.name)
+		assert.Equal(t, c.corners, corners, c.name)
+		assert.Equal(t, c.want, gui.DrawerOnSide(p), c.name)
+	}
+}
+
+// Spec 120 R5, R6. A named side in a column still asks for the room, for
+// the column's width and the drawer's height, and a drawer's height is held
+// to the room on its side: no more than DrawerHeightInEms.
+func TestANamedColumnAsksTheRoomAndFitsTheHeightToIt(t *testing.T) {
+	d := &compositor{left: 10, right: 5000, above: 0, below: 5000, answers: true}
+	p, await := deskPanel(t, d, coolerDetails())
+	conf := config.Default()
+	conf.DrawerSide = config.DrawerBelow
+	conf.Sections = []string{"cooler"}
+	p.Apply(conf)
+
+	gui.Tap(p, "cooler", "cpu", -1)
+	await("the drawer to open", func() bool { return gui.DrawerOpen(p) })
+	rooms, _ := d.asked()
+	assert.Equal(t, 1, rooms)
+	assert.Equal(t, glance.Below, gui.DrawerOnSide(p))
+	assert.InDelta(t, glance.DrawerHeightInEms, gui.DrawerHeightInEms(p), 0.01,
+		"room for any height, and the drawer was not the usual one")
+
+	gui.Tap(p, "cooler", "cpu", -1)
+	await("the drawer to close", func() bool { return !gui.DrawerOpen(p) })
+	d.mu.Lock()
+	d.below = 200
+	d.mu.Unlock()
+	gui.Tap(p, "cooler", "cpu", -1)
+	await("the drawer to open again", func() bool { return gui.DrawerOpen(p) })
+	assert.Less(t, gui.DrawerHeightInEms(p), float32(glance.DrawerHeightInEms),
+		"a drawer taller than the room below runs the window off the screen")
 }
 
 // A click on another card while the compositor is still being asked is not

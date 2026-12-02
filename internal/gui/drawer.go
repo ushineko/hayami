@@ -18,6 +18,7 @@ import (
 	"github.com/ushineko/fynedesygn/glance"
 
 	"github.com/ushineko/hayami/internal/config"
+	"github.com/ushineko/hayami/internal/desktop"
 	"github.com/ushineko/hayami/internal/panel"
 	"github.com/ushineko/hayami/internal/view"
 )
@@ -135,6 +136,9 @@ type drawerKit struct {
 	// said (spec 093 R3). It is used once.
 	room      float32
 	roomKnown bool
+	// around is the room on each side the compositor said with it, which
+	// a column's width is held to (spec 120).
+	around glance.Room
 	// margins is a drawer's width less its Available, as last read
 	// (wantEms).
 	margins float32
@@ -169,13 +173,15 @@ type Desk interface {
 	// Asks reports whether this desktop needs asking at all. Where the
 	// window can do all three itself, on Windows, nothing is asked.
 	Asks() bool
-	Room(ctx context.Context) (left, right float32, ok bool)
+	// Room is the room on each side of the window (spec 120).
+	Room(ctx context.Context) (desktop.Room, bool)
 	// HoldEdge holds the edge away from the drawers, the right one when
 	// they are on the left, and reports whether the right edge is held.
 	HoldEdge(ctx context.Context, left bool) bool
 	// HoldCorner holds a bottom corner of the window, the right one when
 	// right is set, in place of the edge, while the panel tucks and
-	// unfolds (spec 091), and reports whether it is held.
+	// unfolds (spec 091) and while drawers are above the cards (spec
+	// 120), and reports whether it is held.
 	HoldCorner(ctx context.Context, right bool) bool
 	Yield(ctx context.Context)
 	Stop()
@@ -202,12 +208,12 @@ type drawerPart struct {
 // none.
 type noDesk struct{}
 
-func (noDesk) Asks() bool                                    { return false }
-func (noDesk) Room(context.Context) (float32, float32, bool) { return 0, 0, false }
-func (noDesk) HoldEdge(context.Context, bool) bool           { return false }
-func (noDesk) HoldCorner(context.Context, bool) bool         { return false }
-func (noDesk) Yield(context.Context)                         {}
-func (noDesk) Stop()                                         {}
+func (noDesk) Asks() bool                                { return false }
+func (noDesk) Room(context.Context) (desktop.Room, bool) { return desktop.Room{}, false }
+func (noDesk) HoldEdge(context.Context, bool) bool       { return false }
+func (noDesk) HoldCorner(context.Context, bool) bool     { return false }
+func (noDesk) Yield(context.Context)                     {}
+func (noDesk) Stop()                                     {}
 
 // DrawerRows is how many lines the drawer is built with; it shows as many as
 // its height fits. More than a panel of every section at the largest text
@@ -466,12 +472,12 @@ func (p *Panel) addDrawer(det panel.Detailer, section, id string) {
 		return
 	}
 	go func() {
-		left, right, ok := p.kit.desk.Room(context.Background())
+		r, ok := p.kit.desk.Room(context.Background())
 		p.do(func() {
 			fits := pn.Opened() < glance.DrawersWithoutRoom
 			if ok {
-				fits = pn.Fits(left, right)
-				p.kit.room, p.kit.roomKnown = pn.Room(left, right), true
+				p.noteRoom(glance.Room(r))
+				fits = pn.FitsIn(glance.Room(r))
 			}
 			p.placeNew(fits, det, section, id)
 		})
@@ -646,30 +652,40 @@ and not the panel. A drawer nobody could place opens on the right.
 */
 func (p *Panel) placeDrawer(d *drawer, open func()) {
 	dr := d.dr
-	auto := dr.Auto()
+	auto, vertical := dr.Auto(), dr.Side().Vertical()
 	gen := d.gen
 	desk := p.kit.desk
 	go func() {
 		ctx := context.Background()
-		var left, right float32
-		asked := false
-		if auto {
-			left, right, asked = desk.Room(ctx)
+		// A column's width is held to the room beside it, so the room is
+		// asked for a column whose side is named too.
+		r, asked := desktop.Room{}, false
+		if auto || vertical {
+			r, asked = desk.Room(ctx)
 		}
 		side := make(chan glance.Side, 1)
 		p.do(func() {
 			if asked {
-				dr.Choose(left, right)
-				p.kit.room, p.kit.roomKnown = p.win.Panel().Room(left, right), true
+				dr.ChooseIn(glance.Room(r))
+				p.noteRoom(glance.Room(r))
 			}
 			side <- dr.Side()
 		})
-		held := desk.HoldEdge(ctx, <-side == glance.Left)
+		s := <-side
+		var held bool
+		if s == glance.Above {
+			// The bottom-left corner: the window grows upwards, and
+			// rightwards when the column is wider than the cards.
+			held = desk.HoldCorner(ctx, false)
+		} else {
+			held = desk.HoldEdge(ctx, s == glance.Left)
+		}
 		p.do(func() {
 			if d.gen != gen {
 				return // closed, or moved on, while the compositor was asked
 			}
-			dr.SetEdgeHeld(held)
+			dr.SetEdgeHeld(held && s == glance.Left)
+			dr.SetBottomHeld(held && s == glance.Above)
 			open()
 		})
 	}()
@@ -811,9 +827,23 @@ func (p *Panel) applyDrawer(c config.Config) {
 		dr.SetSide(glance.Right)
 	case config.DrawerLeft:
 		dr.SetSide(glance.Left)
+	case config.DrawerVertical:
+		dr.SetAutoVertical()
+	case config.DrawerBelow:
+		dr.SetSide(glance.Below)
+	case config.DrawerAbove:
+		dr.SetSide(glance.Above)
 	default:
 		dr.SetAuto()
 	}
+}
+
+// noteRoom keeps what the compositor said of the room for the next drawer's
+// size (sizeDrawer): the widest or tallest drawer the screen takes, in ems,
+// and the room on each side.
+func (p *Panel) noteRoom(r glance.Room) {
+	p.kit.room, p.kit.roomKnown = p.win.Panel().RoomIn(r), true
+	p.kit.around = r
 }
 
 // renderDrawer draws every drawer out. It runs on the UI thread, after a

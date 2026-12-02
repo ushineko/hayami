@@ -87,6 +87,20 @@ func TestTheArrangementIsReadFromTheFile(t *testing.T) {
 	assert.Equal(t, view.ArrangeGrid, a)
 }
 
+// Spec 120 R1. The drawer side is one of six, read from the file; empty and
+// unknown are auto, so a file from before this spec, or from a later build,
+// opens the drawers beside the cards.
+func TestTheDrawerSideIsOneOfSix(t *testing.T) {
+	assert.Equal(t, []string{"auto", "right", "left", "vertical", "below", "above"}, config.DrawerSides())
+	for _, side := range config.DrawerSides() {
+		s, _ := open(t, "hayami:\n    drawerSide: "+side+"\n")
+		assert.Equal(t, side, s.Config().DrawerSideOrDefault())
+	}
+	for _, side := range []string{"", "sideways", "Below"} {
+		assert.Equal(t, config.DrawerAuto, config.Config{DrawerSide: side}.DrawerSideOrDefault(), side)
+	}
+}
+
 func TestAHiddenSectionIsOneTheSettingsDoNotName(t *testing.T) {
 	c := config.Config{Sections: []string{"bandwidth"}}
 

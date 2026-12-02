@@ -21,7 +21,7 @@ func NewDrawer(_, _ string) *Drawer { return &Drawer{} }
 func (*Drawer) Asks() bool { return DrawerAsksCompositor }
 
 // Room reports nothing: the design system reads the room itself.
-func (*Drawer) Room(context.Context) (left, right float32, ok bool) { return 0, 0, false }
+func (*Drawer) Room(context.Context) (Room, bool) { return Room{}, false }
 
 // HoldEdge holds nothing: the window moves itself.
 func (*Drawer) HoldEdge(context.Context, bool) bool { return false }

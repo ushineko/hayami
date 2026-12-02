@@ -73,9 +73,12 @@ func (w *Window) buildWindow(s *shell.Shell) fyne.CanvasObject {
 	fullscreen.OnChanged = func(on bool) { w.setHideForFullscreen(on) }
 
 	sides := map[string]string{
-		config.DrawerAuto:  "Where there is room",
-		config.DrawerRight: "Right",
-		config.DrawerLeft:  "Left",
+		config.DrawerAuto:     "Beside, where there is room",
+		config.DrawerRight:    "Right",
+		config.DrawerLeft:     "Left",
+		config.DrawerVertical: "Above or below, where there is room",
+		config.DrawerBelow:    "Below",
+		config.DrawerAbove:    "Above",
 	}
 	var sideNames []string
 	for _, side := range config.DrawerSides() {
