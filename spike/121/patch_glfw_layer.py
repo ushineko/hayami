@@ -93,9 +93,19 @@ static GLFWbool createLayerShellObjects(_GLFWwindow* window)
     int zone = colon ? atoi(colon + 1) : window->wl.width;
     const char* colon2 = colon ? strchr(colon + 1, ':') : NULL;
     int top = colon2 ? atoi(colon2 + 1) : 0;
+    const char* colon3 = colon2 ? strchr(colon2 + 1, ':') : NULL;
+    struct wl_output* output = NULL;
+    if (colon3 && colon3[1])
+    {
+        for (int i = 0; i < _glfw.monitorCount; i++)
+        {
+            if (strcmp(_glfw.monitors[i]->name, colon3 + 1) == 0)
+                output = _glfw.monitors[i]->wl.output;
+        }
+    }
 
     window->wl.xdg.layer = zwlr_layer_shell_v1_get_layer_surface(
-        _glfw.wl.layerShell, window->wl.surface, NULL,
+        _glfw.wl.layerShell, window->wl.surface, output,
         ZWLR_LAYER_SHELL_V1_LAYER_TOP, "io.ushineko.hayami");
     if (!window->wl.xdg.layer)
         return GLFW_FALSE;

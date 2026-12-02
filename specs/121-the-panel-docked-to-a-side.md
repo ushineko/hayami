@@ -116,6 +116,27 @@ operator:
   default 0 (flush with what the panels reserve), for a desktop whose panel
   draws below its reservation. No measuring script.
 
+**Two screens, on the desk: works.** The desk has a landscape screen
+(2560 by 1440 at 1.5) and, to its right, a portrait one (1440 by 2560 at
+1.5) carrying the operator's panel. The patch took a fourth field, the
+screen's connector name, and asked for that screen's `wl_output`. The
+example docked on the portrait screen, beside the running panel:
+
+| Docked | Portrait maximize area | Landscape maximize area | An unmaximized window on the portrait screen |
+|---|---|---|---|
+| Not | 2560,0 1440x2560 | 0,1120 2560x1440 | 2564,626 1432x1930 |
+| Right (outer) edge | 2560,0 1200x2560 | unchanged | 2564,626 1192x1930 |
+| Left edge, where the screens meet | 2800,0 1200x2560 | unchanged | 2804,626 1192x1930 |
+| Quit | 2560,0 1440x2560 | unchanged | 2564,626 1432x1930 |
+
+- The strip is reserved on the named screen only, including on the edge it
+  shares with the other screen.
+- KWin also moves and narrows an *unmaximized* window that overlaps the
+  strip, and puts it back exactly when the strip goes.
+- The docked strip lies over a floating panel already on that edge (here
+  the operator's own, a row along the top of the portrait screen). The
+  real panel is the dock itself, so this is the example's case only.
+
 **S3, Windows AppBar: works.** On Windows 11 (the VM, one screen of 3840
 by 2160 at 150 %, taskbar at the bottom), the same example cross-compiled
 with mingw, as a frameless window. It registers with `ABM_NEW`, asks for a
@@ -314,11 +335,10 @@ before implementation starts.
 - **The top panel's reach** varies with its state on Plasma (found in the
   spike); a gap of 0 is right in the usual case, and the setting covers the
   rest.
-- **Two screens were not in the spike**: both hosts had one. The layer
-  surface was given no output (the compositor chose), and the AppBar sat on
-  the primary monitor. Docking on a secondary screen, and on an edge that
-  meets another screen, is assumed from the protocols and the AppBar
-  documentation and is checked by an AC.
+- **Two screens on Windows were not in the spike**: the VM has one. On
+  Plasma the desk showed a named secondary screen and its shared edge
+  working (Results); on Windows an AppBar on a secondary monitor is assumed
+  from the documentation and is checked by an AC.
 - **A screen going away** closes the layer surface. GLFW turning that into a
   close request would quit the panel; R18 makes it a move instead, and an
   AC checks it.
