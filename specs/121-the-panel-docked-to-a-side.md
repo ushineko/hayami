@@ -232,10 +232,13 @@ the strip follows the docked screen, and a hidden panel keeps its strip.
   (spec 051), and the strip stays reserved while it is hidden, so maximized
   windows do not jump. On Plasma a full-screen window has to cover the
   docked panel, as it covers a floating one now; if it does not, the panel
-  hides for one as on Windows. **A hidden docked panel keeps its strip on
-  both platforms** (decided with the operator): on Plasma, where a hidden
-  layer surface gave its strip back in the spike, the surface stays mapped
-  while hidden, drawing nothing and taking no input (R18).
+  hides for one as on Windows. **A docked panel keeps its strip on both
+  platforms** (decided with the operator). On Plasma that holds because the
+  panel never hides there: neither hayami nor fynedesygn hides the panel's
+  window on Linux, since the full-screen hiding of spec 051 is Windows-only.
+  A hidden layer surface gives its strip back (R18), and nothing in the
+  panel hides it. A future reason to hide a docked panel on Plasma reopens
+  this requirement.
 - R13 **Quitting or crashing gives the strip back**: on Plasma the layer
   surface goes with the connection; on Windows the AppBar is removed on a
   close and the shell drops it when the process dies (both found in the
@@ -258,9 +261,13 @@ the strip follows the docked screen, and a hidden panel keeps its strip.
   in its `go.mod`, makes the panel's window a `zwlr_layer_surface_v1` on
   the top layer when an environment variable names the edge, the strip's
   width, the gap and the screen. The variable is set by hayami before the
-  window is made; Fyne and its fork are unchanged. Hiding the window leaves
-  the surface mapped, with a fully transparent buffer and an empty input
-  region, so the strip stays (R12); showing it draws again. The surface is
+  window is made; Fyne and its fork are unchanged. Hiding the window unmaps
+  the surface and gives the strip back; showing it makes the surface again
+  and takes the strip. Keeping a hidden surface mapped with a transparent
+  buffer was tried in the fork and cannot work: Mesa's EGL uses explicit
+  sync, and KWin ends the connection when a shared-memory buffer is
+  attached to a surface that EGL draws to (R12 explains why it is not
+  needed). The surface is
   anchored to the top corner of the
   edge with `set_exclusive_edge`, takes keyboard focus on demand, and asks
   for the named screen's `wl_output`. When the compositor closes it (its
@@ -293,9 +300,9 @@ the strip follows the docked screen, and a hidden panel keeps its strip.
 - [ ] GLFW fork: a test program in the fork's CI builds; on the desk, the
       window is a layer surface with the exclusive zone asked for, stays one
       across hide and show (falsified by the first-window-only patch, which
-      lost it), keeps its strip while hidden (the maximize area is
-      unchanged across a hide; falsified by the spike's patch, which gave it
-      back), and is made again on another screen when its own goes.
+      lost it), takes its strip again when shown after a hide (the maximize
+      area returns to the docked width), and is made again on another
+      screen when its own goes.
 - [ ] Real window, Plasma, docked right: a maximized window's right edge is
       the strip's left edge, from KWin's geometry and a screenshot
       (falsified by docking with an exclusive zone of 0).
@@ -304,8 +311,8 @@ the strip follows the docked screen, and a hidden panel keeps its strip.
       Fill reaches the bottom of the work area (R7–R9).
 - [ ] Real window, Plasma: with a gap of 0 the strip meets the top panel;
       with a gap set, it starts that far lower (R3, screenshot).
-- [ ] Real window, Plasma: a full-screen video covers the docked panel, or
-      the panel hides for it (R12).
+- [ ] Real window, Plasma: a full-screen video covers the docked panel, and
+      the maximize area is unchanged while it plays and after it ends (R12).
 - [ ] Real window, Plasma: the main screen switched off moves the strip to
       the other screen, and it comes back with the screen (R11).
 - [ ] Real window, Windows VM: docked right and left, a maximized window
@@ -348,11 +355,12 @@ the strip follows the docked screen, and a hidden panel keeps its strip.
   Plasma the desk showed a named secondary screen and its shared edge
   working (Results); on Windows an AppBar on a secondary monitor is assumed
   from the documentation and is checked by an AC.
-- **Keeping a hidden surface mapped was not tried in the spike.** A
-  transparent buffer with an empty input region is assumed to keep the
-  exclusive zone without being seen or catching clicks; the GLFW AC checks
-  it. GLFW's hide unmaps today, and Fyne's hide calls it, so the change is
-  in the fork's hide path for a layer surface only.
+- **On Plasma the strip is kept by never hiding.** A hidden layer surface
+  gives its strip back, and keeping one mapped is ruled out (R18). The
+  assumption is that a full-screen window covers the top layer, as it
+  covers a floating panel now; the full-screen AC checks it. If it does
+  not, hiding for a full-screen window on Plasma would give the strip back,
+  and maximized windows would widen while the video plays.
 - **A screen going away** closes the layer surface. GLFW turning that into a
   close request would quit the panel; R18 makes it a move instead, and an
   AC checks it.
@@ -370,6 +378,10 @@ the strip follows the docked screen, and a hidden panel keeps its strip.
 - A Fyne window option in place of the environment variable: rejected as
   unnecessary. GLFW reads the variable when it makes the window, so the
   Fyne fork stays as it is.
+- A hidden layer surface kept mapped with a fully transparent buffer, so a
+  hidden panel keeps its strip on Plasma: rejected after trying it in the
+  fork. Explicit sync makes the shared-memory buffer a protocol error, and
+  the panel never hides on Linux, so there is nothing to keep.
 
 ## Threat model delta
 
