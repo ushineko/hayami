@@ -666,6 +666,8 @@ type compositor struct {
 	rooms        int
 	held         []bool
 	corners      []bool
+	// levels is whether each corner held was a bottom one.
+	levels []bool
 }
 
 func (d *compositor) Asks() bool { return true }
@@ -684,10 +686,11 @@ func (d *compositor) HoldEdge(_ context.Context, on bool) bool {
 	return on
 }
 
-func (d *compositor) HoldCorner(_ context.Context, right bool) bool {
+func (d *compositor) HoldCorner(_ context.Context, right, bottom bool) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.corners = append(d.corners, right)
+	d.levels = append(d.levels, bottom)
 	return true
 }
 
@@ -792,20 +795,25 @@ func TestANamedSideDoesNotAskForTheRoom(t *testing.T) {
 }
 
 // Spec 120 R3, R4. Above or below asks the compositor for the room on each
-// side and opens where it fits: below with the left edge held, as a right
-// drawer is; above with the bottom-left corner held, so the cards stay put.
+// side and opens where it fits, holding a corner so the cards stay put: the
+// top one below the cards and the bottom one above them, Plasma 6.8 keeping
+// a window's centre otherwise; the right one for a panel nearer the screen's
+// right edge, so a column wider than the cards widens leftwards.
 func TestAColumnOpensWhereTheRoomIs(t *testing.T) {
 	for _, c := range []struct {
 		name         string
+		left, right  float32
 		above, below float32
 		want         glance.Side
-		held         []bool
-		corners      []bool
+		corners      []bool // the corners held: the right one?
+		bottom       []bool // the corners held: a bottom one?
 	}{
-		{"room below", 10, 5000, glance.Below, []bool{false}, nil},
-		{"room above only", 5000, 10, glance.Above, nil, []bool{false}},
+		{"room below", 5000, 6000, 10, 5000, glance.Below, []bool{false}, []bool{false}},
+		{"room above only", 5000, 6000, 5000, 10, glance.Above, []bool{false}, []bool{true}},
+		{"below, against the right edge", 5000, 10, 10, 5000, glance.Below, []bool{true}, []bool{false}},
+		{"above, against the right edge", 5000, 10, 5000, 10, glance.Above, []bool{true}, []bool{true}},
 	} {
-		d := &compositor{left: 5000, right: 5000, above: c.above, below: c.below, answers: true}
+		d := &compositor{left: c.left, right: c.right, above: c.above, below: c.below, answers: true}
 		p, await := deskPanel(t, d, coolerDetails())
 		conf := config.Default()
 		conf.DrawerSide = config.DrawerVertical
@@ -818,10 +826,12 @@ func TestAColumnOpensWhereTheRoomIs(t *testing.T) {
 		rooms, held := d.asked()
 		d.mu.Lock()
 		corners := append([]bool(nil), d.corners...)
+		levels := append([]bool(nil), d.levels...)
 		d.mu.Unlock()
 		assert.Equal(t, 1, rooms, c.name)
-		assert.Equal(t, c.held, held, c.name)
+		assert.Empty(t, held, "%s: a column held an edge, which Plasma 6.8 moves it off", c.name)
 		assert.Equal(t, c.corners, corners, c.name)
+		assert.Equal(t, c.bottom, levels, c.name)
 		assert.Equal(t, c.want, gui.DrawerOnSide(p), c.name)
 	}
 }

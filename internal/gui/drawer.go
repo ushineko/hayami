@@ -139,6 +139,9 @@ type drawerKit struct {
 	// around is the room on each side the compositor said with it, which
 	// a column's width is held to (spec 120).
 	around glance.Room
+	// columnRight is whether the column out holds the window's right
+	// corner, the panel standing nearer the screen's right edge (spec 120).
+	columnRight bool
 	// margins is a drawer's width less its Available, as last read
 	// (wantEms).
 	margins float32
@@ -178,11 +181,12 @@ type Desk interface {
 	// HoldEdge holds the edge away from the drawers, the right one when
 	// they are on the left, and reports whether the right edge is held.
 	HoldEdge(ctx context.Context, left bool) bool
-	// HoldCorner holds a bottom corner of the window, the right one when
-	// right is set, in place of the edge, while the panel tucks and
-	// unfolds (spec 091) and while drawers are above the cards (spec
-	// 120), and reports whether it is held.
-	HoldCorner(ctx context.Context, right bool) bool
+	// HoldCorner holds a corner of the window, the right one when right
+	// is set and a bottom one when bottom is, in place of the edge: a
+	// bottom corner while the panel tucks and unfolds (spec 091), and the
+	// corner a column of drawers needs while it is out (spec 120). It
+	// reports whether the corner is held.
+	HoldCorner(ctx context.Context, right, bottom bool) bool
 	Yield(ctx context.Context)
 	Stop()
 }
@@ -208,12 +212,12 @@ type drawerPart struct {
 // none.
 type noDesk struct{}
 
-func (noDesk) Asks() bool                                { return false }
-func (noDesk) Room(context.Context) (desktop.Room, bool) { return desktop.Room{}, false }
-func (noDesk) HoldEdge(context.Context, bool) bool       { return false }
-func (noDesk) HoldCorner(context.Context, bool) bool     { return false }
-func (noDesk) Yield(context.Context)                     {}
-func (noDesk) Stop()                                     {}
+func (noDesk) Asks() bool                                  { return false }
+func (noDesk) Room(context.Context) (desktop.Room, bool)   { return desktop.Room{}, false }
+func (noDesk) HoldEdge(context.Context, bool) bool         { return false }
+func (noDesk) HoldCorner(context.Context, bool, bool) bool { return false }
+func (noDesk) Yield(context.Context)                       {}
+func (noDesk) Stop()                                       {}
 
 // DrawerRows is how many lines the drawer is built with; it shows as many as
 // its height fits. More than a panel of every section at the largest text
@@ -672,11 +676,14 @@ func (p *Panel) placeDrawer(d *drawer, open func()) {
 			side <- dr.Side()
 		})
 		s := <-side
+		// A column holds a corner (spec 120): the bottom one above the
+		// cards and the top one below them, the right one for a panel
+		// nearer the screen's right edge, so the column widens away from
+		// it. A row holds the edge away from the drawers.
+		right := asked && r.Right < r.Left
 		var held bool
-		if s == glance.Above {
-			// The bottom-left corner: the window grows upwards, and
-			// rightwards when the column is wider than the cards.
-			held = desk.HoldCorner(ctx, false)
+		if s.Vertical() {
+			held = desk.HoldCorner(ctx, right, s == glance.Above)
 		} else {
 			held = desk.HoldEdge(ctx, s == glance.Left)
 		}
@@ -684,7 +691,8 @@ func (p *Panel) placeDrawer(d *drawer, open func()) {
 			if d.gen != gen {
 				return // closed, or moved on, while the compositor was asked
 			}
-			dr.SetEdgeHeld(held && s == glance.Left)
+			p.kit.columnRight = right
+			dr.SetEdgeHeld(held && (s == glance.Left || (s.Vertical() && right)))
 			dr.SetBottomHeld(held && s == glance.Above)
 			open()
 		})

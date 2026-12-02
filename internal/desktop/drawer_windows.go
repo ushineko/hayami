@@ -27,7 +27,7 @@ func (*Drawer) Room(context.Context) (Room, bool) { return Room{}, false }
 func (*Drawer) HoldEdge(context.Context, bool) bool { return false }
 
 // HoldCorner holds nothing: the window moves itself.
-func (*Drawer) HoldCorner(context.Context, bool) bool { return false }
+func (*Drawer) HoldCorner(context.Context, bool, bool) bool { return false }
 
 // Yield does nothing: the design system hands the foreground back.
 func (*Drawer) Yield(context.Context) {}

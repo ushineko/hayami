@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -39,6 +40,7 @@ const panelName = "io.ushineko.hayami"
 // The names the panel loads its scripts under.
 const (
 	holdScript  = "hayami-hold-edge"
+	roomScript  = "hayami-room"
 	watchScript = "hayami-geometry"
 	placeScript = "hayami-place"
 )
@@ -52,9 +54,14 @@ type fakeKWin struct {
 	loaded map[string]bool
 	loads  map[string]int
 	next   int
+
+	// room is what a room script calls back with when it runs, as KWin
+	// does: the numbers the script's callDBus names, in its order. Nil
+	// leaves a room script unanswered.
+	room []int32
 }
 
-func (k *fakeKWin) LoadScript(_, name string) (int32, *dbus.Error) {
+func (k *fakeKWin) LoadScript(path, name string) (int32, *dbus.Error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	if k.loaded[name] {
@@ -64,7 +71,11 @@ func (k *fakeKWin) LoadScript(_, name string) (int32, *dbus.Error) {
 	k.next++
 	k.loaded[name] = true
 	k.loads[name]++
-	err := k.conn.ExportWithMap(script{}, map[string]string{"Run": "run"},
+	run := script{}
+	if name == roomScript && k.room != nil {
+		run.call = k.callBack(path)
+	}
+	err := k.conn.ExportWithMap(run, map[string]string{"Run": "run"},
 		dbus.ObjectPath(fmt.Sprintf("/Scripting/Script%d", id)), "org.kde.kwin.Script")
 	if err != nil {
 		return -1, dbus.MakeFailedError(err)
@@ -108,9 +119,39 @@ func (k *fakeKWin) loadsOf(name string) int {
 	return k.loads[name]
 }
 
-type script struct{}
+// script is a loaded script; call is what running it does, if anything.
+type script struct{ call func() }
 
-func (script) Run() *dbus.Error { return nil }
+func (s script) Run() *dbus.Error {
+	if s.call != nil {
+		s.call()
+	}
+	return nil
+}
+
+// callDBus is the call a script makes back to the program.
+var callDBus = regexp.MustCompile(`callDBus\("([^"]*)", "([^"]*)", "([^"]*)", "([^"]*)",`)
+
+// callBack is what a room script at path does when it runs: it calls the
+// method it names with the room the fake was given, as KWin would with the
+// geometry it has. The caller holds the lock.
+func (k *fakeKWin) callBack(path string) func() {
+	body, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	m := callDBus.FindStringSubmatch(string(body))
+	if m == nil {
+		return nil
+	}
+	args := make([]any, len(k.room))
+	for i, v := range k.room {
+		args[i] = v
+	}
+	return func() {
+		_ = k.conn.Object(m[1], dbus.ObjectPath(m[2])).Call(m[3]+"."+m[4], dbus.FlagNoReplyExpected, args...)
+	}
+}
 
 /*
 deskBus starts a bus of the test's own with a fake KWin on it, points the
@@ -288,11 +329,29 @@ func TestACornerHoldThatWasTakenAwayIsLoadedAgain(t *testing.T) {
 	d := desktop.NewDrawer(appID, "example")
 	t.Cleanup(d.Stop)
 
-	require.True(t, d.HoldCorner(context.Background(), true))
+	require.True(t, d.HoldCorner(context.Background(), true, true))
 	k.unload(holdScript)
 
-	assert.True(t, d.HoldCorner(context.Background(), true))
+	assert.True(t, d.HoldCorner(context.Background(), true, true))
 	assert.True(t, k.has(holdScript))
+}
+
+// Spec 120. The room is asked of the compositor on all four sides: the
+// script reports left, right, above and below, and the method the panel
+// exports takes the four. A method of two would answer a script of four with
+// an error, and the drawers would open with no room known.
+func TestTheRoomArrivesOnAllFourSides(t *testing.T) {
+	k, _ := deskBus(t)
+	k.mu.Lock()
+	k.room = []int32{10, -20, 300, 4000}
+	k.mu.Unlock()
+	d := desktop.NewDrawer(appID, "example")
+	t.Cleanup(d.Stop)
+
+	r, ok := d.Room(context.Background())
+	require.True(t, ok, "the room was not reported")
+	assert.Equal(t, desktop.Room{Left: 10, Right: -20, Above: 300, Below: 4000}, r)
+	assert.False(t, k.has(roomScript), "the room script was left loaded")
 }
 
 // R3. The panel of record puts its watch back when it has been taken away.

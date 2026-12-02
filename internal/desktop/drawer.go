@@ -166,19 +166,23 @@ func (d *Drawer) HoldEdge(ctx context.Context, left bool) bool {
 }
 
 /*
-HoldCorner loads the script that keeps a bottom corner of the window where it
-is while the window tucks into its square and unfolds again (spec 091,
-fynedesygn spec 081), the right corner when right is set, and reports whether
-it is held. The left corner is also what drawers above the cards need while
-they are out (spec 120): the window grows upwards, and rightwards when the
-column is wider than the cards.
+HoldCorner loads the script that keeps a corner of the window where it is
+while the window tucks into its square and unfolds again (spec 091,
+fynedesygn spec 081), a bottom corner, the right one when right is set, and
+reports whether it is held. A column of drawers holds a corner while it is
+out too (spec 120): the bottom one above the cards, the top one below them
+(bottom false), the right one for a panel nearer the screen's right edge, so
+the column widens leftwards.
 
 It is loaded under the edge script's name and so in its place: the corner
 script holds the bottom edge as well, and a panel whose cards change while it
 is loaded would grow upwards. HoldEdge puts the edge's back after the panel
 unfolds.
 */
-func (d *Drawer) HoldCorner(ctx context.Context, right bool) bool {
+func (d *Drawer) HoldCorner(ctx context.Context, right, bottom bool) bool {
+	if !bottom {
+		return d.hold(ctx, kwin.HoldTopCornerScript(d.target, right))
+	}
 	return d.hold(ctx, kwin.HoldCornerScript(d.target, right))
 }
 
