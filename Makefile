@@ -222,11 +222,19 @@ vuln: ## Scan for known vulnerabilities, before every tagged release
 	@# govulncheck asks about a replaced module by the fork's path, and Fyne's
 	@# advisories are filed under its own, so its source is scanned as well: a
 	@# copy without the replace, at the commit the fork is based on (spec 084).
+	@# The copy is of the directory as it stands, which the first scan reads,
+	@# not of what git holds: its index has only what is staged (#432). Go
+	@# skips directories whose names start with a dot, so the glob leaving
+	@# them out (.git among them) changes nothing either scan reads, nor does
+	@# leaving out what the build writes here. GOWORK is off so that no
+	@# workspace file can put the replace back.
 	@tmp=$$(mktemp -d) && trap 'rm -rf "$$tmp"' EXIT && \
-		git checkout-index -a --prefix="$$tmp/" && \
-		go -C "$$tmp" mod edit -dropreplace=fyne.io/fyne/v2 && \
-		go -C "$$tmp" mod download fyne.io/fyne/v2 && \
-		go run golang.org/x/vuln/cmd/govulncheck@latest -C "$$tmp" ./...
+		for f in ./*; do \
+			case "$$f" in ./dist|./hayami|./hayami-tui) ;; *) cp -R "$$f" "$$tmp/" || exit 1 ;; esac; \
+		done && \
+		GOWORK=off go -C "$$tmp" mod edit -dropreplace=fyne.io/fyne/v2 && \
+		GOWORK=off go -C "$$tmp" mod download fyne.io/fyne/v2 && \
+		GOWORK=off go run golang.org/x/vuln/cmd/govulncheck@latest -C "$$tmp" ./...
 
 .PHONY: clean
 clean: ## Remove build artifacts

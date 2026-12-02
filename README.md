@@ -860,6 +860,9 @@ MIT. See
   held for a minute after they leave the window, fallback fonts parsed before
   any text needs them, and the image decoder's advisories. The panel's own
   memory falls from about 180 MB to about 104 MB (spec 119, #431).
+- **Fixed**: `make vuln`'s second scan, of upstream Fyne, reads the working
+  tree as the first does; it read only what was staged, so a `go.mod` change
+  not yet staged was scanned at the old version (#432).
 
 ### 0.24.1 (2026-11-27)
 
