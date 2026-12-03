@@ -66,6 +66,10 @@ type Options struct {
 	// on the page it names. Empty means the window is not opened.
 	Preferences string
 
+	// Dock is the edge the window is docked to, one of config.Docks (spec
+	// 121). Empty is a panel that floats.
+	Dock string
+
 	// Desk is the compositor the detail drawer asks for what a window cannot
 	// do itself (spec 060). Nil asks nothing, which is what a test has;
 	// Start gives the panel the real one.
@@ -123,10 +127,41 @@ type Panel struct {
 	// goroutines.
 	tucked atomic.Bool
 
+	// docking is what of the settings the window was made with, and restart
+	// starts the panel again when they ask for another, on the screen named
+	// (spec 121). Nil where nothing can: a test's panel.
+	docking docking
+	restart func(screen string)
+
 	// do hands a poll's result to the UI thread. It is fyne.Do; a test with
 	// more than one poller replaces it, because the test driver runs fyne.Do
 	// on the caller's goroutine and two pollers would then draw at once.
 	do func(func())
+
+	// ended is set once the window's loop has returned. See endDraws.
+	ended atomic.Bool
+
+	// restoring is set while the drawers of the last run are being put back
+	// (restoreLayout). The UI thread's.
+	restoring bool
+}
+
+/*
+endDraws drops what is drawn from now on. Once its loop has ended Fyne runs
+what it is given at once, on the caller's goroutine, with GLFW already shut
+down: a reading that arrived while the panel was putting its settings away
+resized a window that was gone, and the panic lost the settings and the
+restart a change to Dock asks for.
+*/
+func (p *Panel) endDraws() {
+	p.ended.Store(true)
+}
+
+// draw is fyne.Do until the window's loop has ended, and nothing after.
+func (p *Panel) draw(f func()) {
+	if !p.ended.Load() {
+		fyne.Do(f)
+	}
 }
 
 // card is one section's card and the pieces in it, kept so a poll repaints
@@ -263,7 +298,10 @@ func New(a fyne.App, o Options) *Panel {
 			// content rather than rely on this. The two are complementary:
 			// that one was about the panel being the wrong size, this one is
 			// about who gets to change it.
-			Resizable: true,
+			//
+			// Docked, the compositor keeps it in its corner and nobody can
+			// resize it, so a width it is given is never the person's.
+			Resizable: o.Dock == "",
 
 			// No floor: the window is as wide as its widest card and not a
 			// pixel more. The design system's default floor is 260, which is
@@ -278,10 +316,10 @@ func New(a fyne.App, o Options) *Panel {
 		cache: readings.Cache{},
 		shown: map[string]bool{},
 		wake:  map[string]chan struct{}{},
-		do:    fyne.Do,
 		opts:  o,
 		app:   a,
 	}
+	p.do = p.draw
 
 	for _, s := range o.Sources {
 		p.wake[s.Key()] = make(chan struct{}, 1)
@@ -443,6 +481,7 @@ func (p *Panel) Apply(c config.Config) {
 	}
 	p.win.SetHideForFullscreen(c.HidesForFullscreen())
 	p.applyDrawer(c)
+	p.followDock(c)
 
 	// And repaint in it. A card restyles its title and its rows; a meter and
 	// a sparkline go in as plain canvas objects and have to be told, and
@@ -1143,10 +1182,17 @@ func (p *Panel) moved(store *config.Store, x, y, width int) {
 		p.place(store, x, y, 0)
 		return
 	}
-	p.do(func() {
+	save := func() {
 		shift := p.drawerShift(float32(width))
 		p.place(store, x+shift, y, shift)
-	})
+	}
+	// The place reported as the window closed arrives after its loop, and is
+	// saved all the same: it draws nothing.
+	if p.ended.Load() {
+		save()
+		return
+	}
+	p.do(save)
 }
 
 /*
@@ -1443,11 +1489,36 @@ func Start(o Options) error {
 	}
 
 	o.Sections = sections
-	o.Desk = desktop.NewDrawer(AppID, o.Title)
+	if o.Store != nil {
+		o.Dock = requestDock(o.Store.Config())
+	}
+	if o.Dock != "" {
+		o.Desk = desktop.NewDockedDrawer()
+	} else {
+		o.Desk = desktop.NewDrawer(AppID, o.Title)
+	}
 	a.SetIcon(appIcon())
 
 	p = New(a, o)
-	forget := p.rememberPosition(o.Store, o.Title)
+	again := false
+	if o.Store != nil {
+		p.docking = dockingOf(o.Store.Config())
+		p.restart = func(screen string) {
+			if screen != "" {
+				c := o.Store.Config()
+				c.DockScreen = screen
+				_ = o.Store.SetConfig(c)
+			}
+			again = true
+			a.Quit()
+		}
+	}
+	// A docked panel is where its edge is; the place it had floating is kept
+	// for when it floats again (spec 121 R10).
+	forget := func() {}
+	if !p.docked() {
+		forget = p.rememberPosition(o.Store, o.Title)
+	}
 
 	// The panel starts out remembering what it already knew. Without this
 	// the first write replaces the file with only the sections that reported
@@ -1465,11 +1536,20 @@ func Start(o Options) error {
 		p.Apply(o.Store.Config())
 	}
 	if o.Preferences != "" && open != nil {
-		open(o.Preferences)
+		if p.docked() {
+			afterPanel(a, func() { open(o.Preferences) })
+		} else {
+			open(o.Preferences)
+		}
+	}
+	p.measureDock()
+	if o.Store != nil {
+		p.restoreLayout(o.Store.Config())
 	}
 	p.Poll(ctx)
 
 	p.win.ShowAndRun()
+	p.endDraws()
 
 	// The detail's poll first: on Windows the network list holds a trace
 	// session open, which outlives a process that does not close it.
@@ -1482,12 +1562,19 @@ func Start(o Options) error {
 	// the one that matters -- is in the store's memory with a write
 	// scheduled a second later, and the process does not last a second.
 	forget()
+	var unsaved error
 	if o.Store != nil {
-		if err := o.Store.Close(); err != nil {
-			return err
-		}
+		unsaved = o.Store.Close()
 	}
-	return nil
+	if again {
+		// Settings that could not be written are no reason to end without a
+		// panel: it starts again as they are on disk.
+		if unsaved != nil {
+			fmt.Fprintln(os.Stderr, "hayami:", unsaved)
+		}
+		return startAgain()
+	}
+	return unsaved
 }
 
 /*

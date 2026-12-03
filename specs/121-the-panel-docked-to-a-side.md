@@ -4,9 +4,18 @@
 
 ## Status: INCOMPLETE
 
+Plasma is built. Windows (R19) is not, and follows in a PR of its own; the
+criteria that name both platforms stay open until then.
+
 ## Executive Summary
 
-(Filled in before the PR.)
+On KDE Plasma the panel docks to any edge of a screen. Its window is a layer
+surface, made by a small fork of GLFW, and the strip it reserves is its own size
+and follows it, so maximized windows make room. Its drawers fill the edge, and it
+comes back with them after a restart, which a change to Dock is. A reviewer should
+look first at `remakeLayerSurface` in the fork's `wl_window.c`,
+`internal/gui/dock.go`, `internal/gui/layout.go`, and the B7 paragraphs on the two
+forks in `docs/threat-model.md`.
 
 ## Context
 
@@ -29,6 +38,21 @@ Decided with the operator (2026-12-01):
 - **Overlay.** The reserved strip is the cards' width and does not change. A
   drawer wider than the strip opens over the windows beside it (spec 120 R5
   widens the column), so maximized windows do not move when a drawer opens.
+  **Changed on 2026-12-02**, below.
+
+Decided with the operator after running the first build on the desk
+(2026-12-02), docked left on the portrait screen:
+
+- **The strip grows with the drawers**, in place of the overlay: a drawer
+  wider than the cards covered about 70 units of the window beside it.
+- **Docked drawers fill the strip.** At spec 120's fixed height over half of
+  the portrait strip was empty, and the process lists were too short for
+  their history.
+- **Top and bottom edges**, with the drawers beside the cards along the edge.
+  The first build stood the cards side by side in columns. On the portrait
+  screen that was uneven, and the panel changing from a stack to columns at
+  its start left KWin's unmaximized windows below the taller shape. The
+  operator asked for the floating panel's own layout with its drawers filled.
 
 ## The spike
 
@@ -180,17 +204,17 @@ the strip follows the docked screen, and a hidden panel keeps its strip.
 
 ### The setting
 
-- R1 **Dock**: off (the default), left edge, right edge, in the preferences
-  window under Detail drawer. Empty and unknown values are off, so a
+- R1 **Dock**: off (the default), left, right, top or bottom edge, in the
+  preferences window under Detail drawer. Empty and unknown values are off, so a
   settings file from before this spec floats the panel as now.
 - R2 **Where the mechanism is missing, Dock is not offered** and the panel
   floats. Offered on a Wayland session whose compositor advertises
   `zwlr_layer_shell_v1` version 5 or later (KWin 6.8 does; GNOME does not),
   and on Windows. Not offered on an X11 session, under XWayland, or on
   macOS. The check is a function of the session, tested on its own.
-- R3 **Gap below the top panel**: a number of units, 0 by default, in the
-  preferences window beside Dock. The strip's top is the top of the work
-  area plus the gap. It is for a desktop whose top panel draws below what
+- R3 **Gap**: a number of units, 0 by default, in the preferences window
+  beside Dock. The panel starts that far below the top of the work area, or
+  above its bottom at the bottom edge. It is for a desktop whose top panel draws below what
   it reserves (found on the desk, Results).
 - R4 **A change to Dock or to the gap applies by restarting the panel.** A
   Wayland window cannot change its role from an ordinary window to a layer
@@ -201,22 +225,32 @@ the strip follows the docked screen, and a hidden panel keeps its strip.
 
 ### Docked
 
-- R5 **The panel reserves a strip** down the whole of that edge of its
-  screen, from the top of the work area to the bottom, as wide as the
-  panel's cards. Maximized windows on that screen fit beside the strip.
-  The strip's width is taken when the panel docks; a later change of text
-  size takes effect at the next restart (R4).
-- R6 **The cards sit in the strip's top corner**, the gap (R3) below the top
-  of the work area, against the screen's edge.
-- R7 **The drawers open below the cards**, in the column of spec 120, while
-  the panel is docked, whatever the drawer side says; the setting is kept
-  for when the panel floats again. The column widens away from the edge,
-  over the windows beside the strip.
-- R8 **The strip does not change with a drawer** (overlay): opening,
-  closing, widening or filling a drawer gives the windows beside it no new
-  room, and a maximized window does not move.
-- R9 **Fill** heightens the column to the bottom of the work area. The room
-  below the cards is known without asking the compositor: it is the strip.
+- R5 **The panel reserves a strip** along the whole of that edge of its
+  screen, as deep as the panel is: its width at the left and right, its
+  height at the top and bottom. Maximized windows on that screen fit beside
+  the strip.
+- R6 **The cards sit in a corner of the strip**, the gap (R3) from the work
+  area's edge: the top corner at the left and right, the left corner at the
+  top and bottom. They are arranged as they are while floating.
+- R7 **The drawers open along the edge** while the panel is docked, whatever
+  the drawer side says: below the cards at the left and right, in the column
+  of spec 120, and beside them at the top and bottom, as tall as the cards.
+  The setting is kept for when the panel floats again.
+- R8 **The strip follows the panel**: when a drawer makes the panel deeper,
+  the windows beside it make room, and take it back when the drawer closes.
+  Nothing of them is covered. At the top and bottom a drawer adds no depth,
+  and they do not move.
+- R9 **The drawers fill the strip** to its end, and share it again as one
+  opens or closes; Fill is not offered. At the top and bottom each is made
+  wider by the same, as Fill does. At the left and right the one breakdown that is read whole
+  (Development) is as tall as its content, or an equal part where that is
+  less; the lists take the rest equally. With no list open the column ends
+  with its content. A reading does not change a drawer's height: a breakdown
+  whose lines come and go, as the peers' do, takes an equal part as a list
+  does (the first build sized it to its content, and every drawer moved
+  at each reading). A list's summary and its history are drawn where five
+  lines of the list are left (ten while floating). Another drawer fits while
+  each would still have spec 120's height, or in a row its own width.
 - R10 **The panel stays where it is docked.** It cannot be dragged; the
   position it had while floating is kept and is where it goes when Dock is
   turned off.
@@ -248,6 +282,18 @@ the strip follows the docked screen, and a hidden panel keeps its strip.
 - R15 **The right-click menu, the detail drawers' keys, the opacity and the
   translucency are unchanged** while docked.
 
+### Coming back
+
+- R21 **The panel comes back as it was** after a restart, docked or floating:
+  the same drawers in the same order, filled if they were filled, tucked if it
+  was tucked (asked for by the operator on 2026-12-02; it replaces spec 060
+  R19). A change to Dock restarts the panel (R4), so without this each change
+  closed every drawer. What is out is saved at each change. A drill comes back
+  as the list it was reached through, since its process or peer may be gone.
+  A detail whose section is hidden, or that is no longer offered, or for which
+  there is no longer room, is left out. A click while the drawers are being
+  put back ends it.
+
 ### Everything else is unchanged
 
 - R16 With Dock off, the panel is exactly as before this spec, on every
@@ -268,9 +314,10 @@ the strip follows the docked screen, and a hidden panel keeps its strip.
   sync, and KWin ends the connection when a shared-memory buffer is
   attached to a surface that EGL draws to (R12 explains why it is not
   needed). The surface is
-  anchored to the top corner of the
-  edge with `set_exclusive_edge`, takes keyboard focus on demand, and asks
-  for the named screen's `wl_output`. When the compositor closes it (its
+  anchored to a corner of the
+  edge (R6) with `set_exclusive_edge`, takes keyboard focus on demand, and asks
+  for the named screen's `wl_output`. Its exclusive zone is its own size across the
+  edge and is sent with each resize (R8). When the compositor closes it (its
   screen went), GLFW makes it again on the remaining screen rather than
   closing the window (R11).
 - R19 **Windows: an AppBar.** The panel registers with `ABM_NEW`, sets the
@@ -280,9 +327,7 @@ the strip follows the docked screen, and a hidden panel keeps its strip.
   `ABN_FULLSCREENAPP` as spec 051 answers a full-screen app, and removes
   the AppBar on exit.
 - R20 The docked layout (R6–R9) is fynedesygn's: a glance panel that is told
-  it is docked, on which edge, and the strip's rectangle, lays its column
-  out below the cards, widens away from the edge and fills to the strip's
-  bottom. hayami does not lay drawers out itself.
+  the strip's length shares it among its drawers. hayami does not lay drawers out itself.
 
 ## Acceptance Criteria
 
@@ -291,8 +336,9 @@ the strip follows the docked screen, and a hidden panel keeps its strip.
       (layer-shell; XWayland dropped).
 - [x] The open questions in R4, R11 and R12 are settled with the operator
       (restart, follow the docked screen, keep the strip while hidden).
-- [ ] `config`: Dock resolves off, left and right, and anything else to
-      off; the gap resolves to 0 when unset or negative (unit tests).
+- [x] `config`: Dock resolves off, left, right, top and bottom, and anything else to
+      off; the gap resolves to 0 when unset or negative, and to the largest
+      offered when more (unit tests).
 - [ ] The capability check offers Dock on a session with layer-shell v5 and
       on Windows, and not on X11, under XWayland, with layer-shell older than
       v5, or on macOS (unit test on the check, fed sessions); the
@@ -303,17 +349,22 @@ the strip follows the docked screen, and a hidden panel keeps its strip.
       lost it), takes its strip again when shown after a hide (the maximize
       area returns to the docked width), and is made again on another
       screen when its own goes.
-- [ ] Real window, Plasma, docked right: a maximized window's right edge is
+- [x] Real window, Plasma, docked right: a maximized window's right edge is
       the strip's left edge, from KWin's geometry and a screenshot
       (falsified by docking with an exclusive zone of 0).
-- [ ] Real window, Plasma: the drawers open below the cards; opening,
-      widening, filling and closing them does not move the maximized window;
-      Fill reaches the bottom of the work area (R7–R9).
+- [x] Real window, Plasma, left and right: the drawers open below the cards
+      and reach the bottom of the work area, one or several; a maximized
+      window's edge is the panel's edge with and without a drawer wider than
+      the cards (R7–R9).
+- [x] Real window, Plasma, top and bottom: the cards are as they are while
+      floating, the drawers beside them reach the end of the edge, and a
+      maximized window starts or ends at the panel and does not move as they
+      open (R6–R9).
 - [ ] Real window, Plasma: with a gap of 0 the strip meets the top panel;
       with a gap set, it starts that far lower (R3, screenshot).
 - [ ] Real window, Plasma: a full-screen video covers the docked panel, and
       the maximize area is unchanged while it plays and after it ends (R12).
-- [ ] Real window, Plasma: the main screen switched off moves the strip to
+- [x] Real window, Plasma: the main screen switched off moves the strip to
       the other screen, and it comes back with the screen (R11).
 - [ ] Real window, Windows VM: docked right and left, a maximized window
       fits beside the strip, and the panel sits in the strip after docking
@@ -324,13 +375,16 @@ the strip follows the docked screen, and a hidden panel keeps its strip.
       maximized window fits beside the strip and the primary screen's
       maximized window is unchanged; docked on the edge where the two screens
       meet, the same (R11). Geometry from KWin and `GetWindowRect`.
+- [ ] The drawers, their order, Fill and the tuck come back after a quit, a
+      kill and a change of Dock (headless, and on a real window docked and
+      floating) (R21).
 - [ ] Quitting and killing the panel give the strip back on both platforms
       (R13).
-- [ ] Turning Dock off restarts the panel floating where it was before
+- [x] Turning Dock off restarts the panel floating where it was before
       docking (R4, R10).
 - [ ] With Dock off, the spec 120 real-window checks pass unchanged on both
       platforms (R16).
-- [ ] `docs/architecture.md` (the GLFW fork beside the Fyne fork) and
+- [x] `docs/architecture.md` (the GLFW fork beside the Fyne fork) and
       `docs/threat-model.md` (B5, B7) updated; the README says what Dock
       does; a changelog line under `### Unreleased`.
 
@@ -378,6 +432,8 @@ the strip follows the docked screen, and a hidden panel keeps its strip.
 - A Fyne window option in place of the environment variable: rejected as
   unnecessary. GLFW reads the variable when it makes the window, so the
   Fyne fork stays as it is.
+- A strip of fixed width with the drawers over the windows beside it: built
+  first, and rejected by the operator on the desk, where it covered them.
 - A hidden layer surface kept mapped with a fully transparent buffer, so a
   hidden panel keeps its strip on Plasma: rejected after trying it in the
   fork. Explicit sync makes the shared-memory buffer a protocol error, and
@@ -409,9 +465,10 @@ credential or privilege is involved.
 1. Install the build on the desk with the fynstall CLI and restart the
    panel. Turn Dock to the right edge; the panel restarts docked. Maximize
    a browser: it ends at the strip (R5, R6).
-2. Open the processor drawer and two more: they open below, over the
-   browser, which does not move. Press Fill: the column reaches the bottom.
-   Close them (R7–R9).
+2. Open the processor drawer and two more: they open below and reach the
+   bottom of the screen, and the browser narrows to the panel's edge. Close
+   them: it widens again (R7–R9). Repeat docked at the top and the bottom,
+   where the browser does not move.
 3. Set a gap of 8 and restart: the strip starts 8 units lower (R3).
 4. Play a video full screen: it covers the panel (R12).
 5. Quit the panel: the browser spans the screen again. Kill a docked panel:
@@ -423,6 +480,38 @@ credential or privilege is involved.
 
 A desktop program with no telemetry: checked on the desk and on the Windows
 VM, nowhere else.
+
+## Found on the desk and the second host (2026-12-02)
+
+The real panel on the second Plasma host, one screen of 2560 by 1440, with a
+browser maximized. Geometry from KWin.
+
+| Docked | Drawers | Panel | Maximize area |
+|---|---|---|---|
+| Right | none | 2320,46 240x508 | 0,46 2320x1394 |
+| Right | one, then three | 2199,46 361x1394 | 0,46 2199x1394 |
+| Right | closed again | 2320,46 240x508 | 0,46 2320x1394 |
+| Top | none | 0,46 240x508 | 0,554 2560x886 |
+| Top | one, then three | 0,46 2560x508 | 0,554 2560x886 |
+| Top | closed again | 0,46 240x508 | 0,554 2560x886 |
+
+KWin names a layer surface after the program's file, not its app ID, so the
+room script looks for the running program's own name.
+
+**A screen that goes, on a headless KWin 6.8 with two virtual screens.** The real
+panel, docked on one of them. When the screen was switched off the compositor
+closed the layer surface; the panel made the next within a millisecond on the
+screen left, and made it again on the named one when it returned. It drew its
+clock each second throughout, also when the screens slept first.
+
+**A real monitor switched off and on (R11).** Checked by the operator on the
+desk: the panel, docked on the main screen, moved to the other when that monitor
+was switched off and back when it was switched on. They also moved the dock
+between the landscape and the portrait screen several times.
+
+**A KWin tile keeps its share of what is left.** A window tiled to start 15 % down
+the portrait screen, to leave room for a floating panel, started 15 % down what
+the docked panel left, and so left the room twice. Maximized windows do not.
 
 ## Gaps found
 

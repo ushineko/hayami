@@ -91,6 +91,12 @@ type Detail struct {
 	// goes too.
 	Fit bool `json:"-"`
 
+	// Whole marks a detail that is read whole and keeps its shape from one
+	// reading to the next: a drawer that shares its room with others may be
+	// as tall as its content and no taller (spec 121 R9). A list, and a
+	// breakdown whose lines come and go, must not be sized by them.
+	Whole bool `json:"-"`
+
 	// Personal marks a part that names what a person worked on --
 	// repositories, the titles of their pull requests -- which the drawer
 	// and `detail` show and `readings` and `doctor` leave out (spec 107, threat

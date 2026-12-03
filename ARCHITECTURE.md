@@ -68,7 +68,9 @@ stack, a detail drawer opens beside them, and the right-click menu holds
 Preferences, Opacity and Quit. It reads the settings file and follows it as
 it changes. On KDE Plasma it also loads small KWin scripts while it runs, and
 writes a KWin rule when asked (`hayami window install`), because only the
-compositor can remove a titlebar or place the drawer.
+compositor can remove a titlebar or place the drawer. Docked to an edge there,
+its window is a layer surface, which the compositor keeps room for. A change to
+that setting makes the panel replace its own process, under the same process ID.
 
 ### The terminal panel
 

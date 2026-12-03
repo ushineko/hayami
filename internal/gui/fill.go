@@ -32,8 +32,17 @@ func (p *Panel) offerFill() {
 	pn := p.win.Panel()
 	p.kit.fillGen++
 	p.noteRowWidth(pn.DrawersWidth())
+	p.keepLayout()
 	if pn.Opened() == 0 || p.tucked.Load() {
 		pn.SetFillable(false, nil)
+		return
+	}
+	// Docked, the drawers fill the strip already (spec 121 R9), and each
+	// change of them changes the others' size.
+	if p.docked() {
+		pn.SetFillable(false, nil)
+		p.renderOpen()
+		p.measureDock()
 		return
 	}
 	// A filled row is at its cap: there is no room left to read.
@@ -89,10 +98,12 @@ func (p *Panel) toggleFill() {
 	if pn.Filled() {
 		pn.Unfill()
 		p.renderOpen()
+		p.keepLayout()
 		return
 	}
 	if _, known := pn.FillHere(); known {
 		p.renderOpen()
+		p.keepLayout()
 		return
 	}
 	if !p.kit.desk.Asks() {
@@ -107,6 +118,7 @@ func (p *Panel) toggleFill() {
 		p.do(func() {
 			if pn.FillIn(glance.Room(r)) {
 				p.renderOpen()
+				p.keepLayout()
 			}
 		})
 	}()

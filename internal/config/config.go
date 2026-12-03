@@ -103,6 +103,30 @@ type Config struct {
 	// is a value an older build does not know.
 	DrawerSide string `json:"drawerSide,omitempty"`
 
+	// Dock is the side of the screen the panel is docked to (spec 121):
+	// "left", "right", or "off" for a panel that floats. Empty is off, which
+	// is what a settings file written before this field existed carries, and
+	// so is a value an older build does not know.
+	Dock string `json:"dock,omitempty"`
+
+	// DockGap is how far below the top of the work area the docked panel
+	// starts, for a desktop whose top panel draws below what it reserves.
+	DockGap int `json:"dockGap,omitempty"`
+
+	// DockScreen is the screen it is docked on, by its connector's name: the
+	// one the panel was on when Dock was turned on. Empty is the
+	// compositor's choice.
+	DockScreen string `json:"dockScreen,omitempty"`
+
+	// OpenDetails are the details whose drawers are out, in the order they
+	// were opened, Filled whether they fill the room beside a floating panel,
+	// and Tucked whether it is tucked into its corner (spec 121 R21). They
+	// are how the panel last was, as its position is, and not choices a
+	// preferences page offers.
+	OpenDetails []OpenDetail `json:"openDetails,omitempty"`
+	Filled      bool         `json:"filled,omitempty"`
+	Tucked      bool         `json:"tucked,omitempty"`
+
 	// X and Y are where the panel last was, in the compositor's coordinates.
 	//
 	// Kept because a Wayland client cannot place itself and cannot read
@@ -132,6 +156,12 @@ type Config struct {
 	// SectionSettings are each section's own settings, by section key, each
 	// decoded by the Setting the section declares (sections.go, spec 046).
 	SectionSettings map[string]json.RawMessage `json:"sectionSettings,omitempty"`
+}
+
+// OpenDetail names a detail that was out: its section's key and its own ID.
+type OpenDetail struct {
+	Section string `json:"section"`
+	Detail  string `json:"detail"`
 }
 
 // Position is where the panel last was, and whether it has ever been told.
@@ -198,6 +228,35 @@ func (c Config) DrawerSideOrDefault() string {
 	}
 	return DrawerAuto
 }
+
+// The sides the panel can be docked to.
+const (
+	DockOff   = "off"
+	DockLeft  = "left"
+	DockRight = "right"
+	// DockTop and DockBottom open the drawers beside the cards.
+	DockTop    = "top"
+	DockBottom = "bottom"
+)
+
+// MaxDockGap is the largest gap the preferences offer.
+const MaxDockGap = 40
+
+// Docks are the choices of Dock in the order a chooser lists them.
+func Docks() []string { return []string{DockOff, DockLeft, DockRight, DockTop, DockBottom} }
+
+// DockOrOff is Dock with the unset and the unknown resolved: off.
+func (c Config) DockOrOff() string {
+	switch c.Dock {
+	case DockLeft, DockRight, DockTop, DockBottom:
+		return c.Dock
+	}
+	return DockOff
+}
+
+// DockGapOrDefault is DockGap held to what the preferences offer: a file edited
+// by hand does not put the panel off its screen.
+func (c Config) DockGapOrDefault() int { return min(max(0, c.DockGap), MaxDockGap) }
 
 // HidesForFullscreen is HideForFullscreen with the unset nil resolved: on.
 func (c Config) HidesForFullscreen() bool {

@@ -807,3 +807,42 @@ func TextSize(p *Panel, key, text string) float32 {
 	}
 	return 0
 }
+
+// OnRestart stands in for starting the panel again, with the settings the
+// window was made with (spec 121).
+func OnRestart(p *Panel, made config.Config, restart func(screen string)) {
+	p.docking, p.restart = dockingOf(made), restart
+}
+
+// AgainArgs is the command line the panel starts itself again with.
+func AgainArgs(args []string) []string { return againArgs(args) }
+
+// DrawerHeights are the open drawers' heights as drawn, in the order they
+// opened, Strip the strip they share, and WindowHeight the window's.
+func DrawerHeights(p *Panel) []float32 {
+	var out []float32
+	for _, d := range p.openDrawers() {
+		out = append(out, d.dr.Available().Height)
+	}
+	return out
+}
+func Strip(p *Panel) float32        { return p.win.Panel().Strip() }
+func WindowHeight(p *Panel) float32 { return p.win.Window().Canvas().Size().Height }
+
+// MeasureDock asks the compositor for the strip, as a docked panel does when
+// it starts.
+func MeasureDock(p *Panel) { p.measureDock() }
+
+// EndDraws is the window's loop returning, and Do hands the panel a draw as a
+// poll does.
+func EndDraws(p *Panel)     { p.endDraws() }
+func Do(p *Panel, f func()) { p.do(f) }
+
+// RestoreLayout puts back what was out, as a start does, and Restoring is
+// whether it is still at it.
+func RestoreLayout(p *Panel, c config.Config) { p.restoreLayout(c) }
+func Restoring(p *Panel) bool                 { return p.restoring }
+func ToggleFill(p *Panel)                     { p.toggleFill() }
+
+// UseStore gives a panel built without settings a store to keep its layout in.
+func UseStore(p *Panel, s *config.Store) { p.opts.Store = s }

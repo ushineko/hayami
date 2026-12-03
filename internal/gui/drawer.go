@@ -188,6 +188,9 @@ type Desk interface {
 	// reports whether the corner is held.
 	HoldCorner(ctx context.Context, right, bottom bool) bool
 	Yield(ctx context.Context)
+	// Screen is the name of the screen the window is on, or empty
+	// (spec 121).
+	Screen(ctx context.Context) string
 	Stop()
 }
 
@@ -217,6 +220,7 @@ func (noDesk) Room(context.Context) (desktop.Room, bool)   { return desktop.Room
 func (noDesk) HoldEdge(context.Context, bool) bool         { return false }
 func (noDesk) HoldCorner(context.Context, bool, bool) bool { return false }
 func (noDesk) Yield(context.Context)                       {}
+func (noDesk) Screen(context.Context) string               { return "" }
 func (noDesk) Stop()                                       {}
 
 // DrawerRows is how many lines the drawer is built with; it shows as many as
@@ -242,6 +246,11 @@ const (
 // SummaryKeepsLines is the view's: the terminal's drawer draws by it too
 // (spec 098).
 const SummaryKeepsLines = view.SummaryKeepsLines
+
+// DockedKeepsLines is SummaryKeepsLines for a panel docked down a side (spec
+// 121): its drawers share one strip, and the history is worth more there than
+// the second half of a list.
+const DockedKeepsLines = 5
 
 // buildDrawer makes the first drawer's pieces and points the panel's clicks
 // at the drawers. More are made as Shift-clicks ask for them.
@@ -394,6 +403,7 @@ several out it closes them all. A Shift-click is shiftTapped. A click on a
 card with no detail does nothing.
 */
 func (p *Panel) tapped(tap glance.Tap) {
+	p.restoring = false // what is out is the person's from here
 	section, opens := p.subject(tap)
 	det, ok := p.detailer(section)
 	if !ok || opens == "" {
@@ -493,6 +503,9 @@ func (p *Panel) addDrawer(det panel.Detailer, section, id string) {
 func (p *Panel) placeNew(fits bool, det panel.Detailer, section, id string) {
 	if p.showing(section, id) != nil {
 		return // opened meanwhile, by another click
+	}
+	if !fits && p.restoring {
+		return // put back, it does not take another's place
 	}
 	if !fits {
 		out := p.win.Panel().Outermost()
@@ -664,7 +677,7 @@ func (p *Panel) placeDrawer(d *drawer, open func()) {
 		// A column's width is held to the room beside it, so the room is
 		// asked for a column whose side is named too.
 		r, asked := desktop.Room{}, false
-		if auto || vertical {
+		if auto || vertical || p.docked() {
 			r, asked = desk.Room(ctx)
 		}
 		side := make(chan glance.Side, 1)
@@ -830,6 +843,15 @@ func (p *Panel) applyDrawer(c config.Config) {
 		}
 	}
 	dr := p.win.Panel().Drawer()
+	// A docked panel's drawers go along its strip (spec 121 R7).
+	if p.dockedAlong() {
+		dr.SetSide(glance.Right)
+		return
+	}
+	if p.docked() {
+		dr.SetSide(glance.Below)
+		return
+	}
 	switch c.DrawerSideOrDefault() {
 	case config.DrawerRight:
 		dr.SetSide(glance.Right)
@@ -926,6 +948,7 @@ func (p *Panel) renderOne(d *drawer) {
 			pieces = append(pieces, r)
 		}
 		dr.SetContent(pieces...)
+		p.shareStrip(d, false)
 	}
 	for i, m := range detail.Meters[:meters] {
 		setMeter(d.meters[i], m)
@@ -1049,7 +1072,11 @@ func (p *Panel) setSummary(d *drawer, detail view.Detail, above []glance.Piece) 
 		return pieces
 	}
 	pieces := show(true)
-	if len(pieces) > 0 && d.dr.Fit(d.rows[0], append(slices.Clone(above), pieces...)...) < SummaryKeepsLines {
+	keeps := SummaryKeepsLines
+	if p.dockedDown() {
+		keeps = DockedKeepsLines
+	}
+	if len(pieces) > 0 && d.dr.Fit(d.rows[0], append(slices.Clone(above), pieces...)...) < keeps {
 		pieces = show(false)
 	}
 	return pieces
@@ -1163,7 +1190,8 @@ func (p *Panel) renderParts(d *drawer, detail view.Detail) {
 		shape += fmt.Sprintf("%d/%d/%d/%t/%t/%t/%s;", len(part.Meters), len(part.Lines), len(tailLines(part)), len(part.Trails) > 0, len(part.Columns) > 0,
 			part.Days != nil, wideShape(part.Lines))
 	}
-	if shape != d.partsShape {
+	reshaped := shape != d.partsShape
+	if reshaped {
 		// A rebuild starts the content again at the top. A live breakdown
 		// changes shape whenever a row comes or goes, so without putting the
 		// offset back the drawer could not be scrolled at all: each reading
@@ -1268,6 +1296,13 @@ func (p *Panel) renderParts(d *drawer, detail view.Detail) {
 		for j, text := range tailLines(part) {
 			built.notes[j].SetLabel(text)
 		}
+	}
+	if reshaped {
+		// A part that fills the drawer wants what there is. A breakdown whose
+		// lines come and go as it is read, the peers, takes its part of the
+		// strip as a list does: sized to its content it moved every drawer
+		// at each reading.
+		p.shareStrip(d, detail.Whole && !slices.ContainsFunc(detail.Parts, func(part view.Detail) bool { return part.Fit }))
 	}
 	for i, part := range detail.Parts {
 		if part.Fit {

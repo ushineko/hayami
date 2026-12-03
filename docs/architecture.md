@@ -346,7 +346,21 @@ These rules apply in addition to CONTRIBUTING.md's.
 | The service installed and started by its socket (systemd user units, the installer's Service page) | 9 | In place | #396 |
 | The service on Windows (a per-user service running a copy in Program Files, the pipe and its owner check) | 5, 9 | In place | #396 |
 | The service on macOS (a launchd agent, the socket handed over without cgo, `LOCAL_PEERCRED`) | 5, 9 | In place, without the installer page | #396 |
+| The panel docked to an edge on Wayland, through a fork of GLFW (`internal/desktop/dock*.go`, `internal/gui/dock.go`) | 5 | In place on Plasma; Windows planned | #436 |
 | The service on a loopback TCP port, behind a token in a file only the account reads (`internal/api/tcpkey`, the Port page) | 9 | In place | #417 |
+
+**The toolkit is two forks.** The panel builds on `github.com/ushineko/fyne`
+(specs 084 and 119) and on `github.com/ushineko/glfw` (spec 121), each through a
+`replace` in `go.mod` whose comment says what it carries. The GLFW fork does one
+thing: it makes the first window shown a layer surface, when
+`GLFW_WAYLAND_LAYER_SHELL` names an edge, so the compositor reserves a strip for
+it. `internal/desktop` sets that variable and asks the compositor whether it can
+be honoured (`CanDock`), and nothing else in hayami knows how a window is docked.
+A window is made docked or floating and cannot change, so the panel starts itself
+again when the setting does. The fork is for what a window *is*. How a docked
+panel lays its drawers out is fynedesygn's (`glance.Panel.SetStrip`, its spec
+090). A change to GLFW's C files reaches a build only as a new version: Go's build
+cache does not see an edit to them in place.
 
 The window draws `row` with the design system's `glance.Lines` (fynedesygn
 spec 057; spec 049): no card headings, no plots, and no detail lines under a
