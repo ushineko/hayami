@@ -32,6 +32,7 @@ func (p *Panel) offerFill() {
 	pn := p.win.Panel()
 	p.kit.fillGen++
 	p.noteRowWidth(pn.DrawersWidth())
+	p.keepLayout()
 	if pn.Opened() == 0 || p.tucked.Load() {
 		pn.SetFillable(false, nil)
 		return
@@ -97,10 +98,12 @@ func (p *Panel) toggleFill() {
 	if pn.Filled() {
 		pn.Unfill()
 		p.renderOpen()
+		p.keepLayout()
 		return
 	}
 	if _, known := pn.FillHere(); known {
 		p.renderOpen()
+		p.keepLayout()
 		return
 	}
 	if !p.kit.desk.Asks() {
@@ -115,6 +118,7 @@ func (p *Panel) toggleFill() {
 		p.do(func() {
 			if pn.FillIn(glance.Room(r)) {
 				p.renderOpen()
+				p.keepLayout()
 			}
 		})
 	}()

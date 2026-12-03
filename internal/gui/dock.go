@@ -114,8 +114,8 @@ func (p *Panel) setStrip(r glance.Room) {
 }
 
 /*
-shareStrip says how a drawer shares the strip: a list grows into what there
-is, and a breakdown made of parts, which is read whole, is as tall as it is.
+shareStrip says how a drawer shares the strip: it takes an equal part of what
+there is, or, for a breakdown that is read whole, is as tall as its content.
 It is called as a drawer's shape changes, and draws the others at what that
 leaves them.
 */

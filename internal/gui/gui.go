@@ -140,6 +140,10 @@ type Panel struct {
 
 	// ended is set once the window's loop has returned. See endDraws.
 	ended atomic.Bool
+
+	// restoring is set while the drawers of the last run are being put back
+	// (restoreLayout). The UI thread's.
+	restoring bool
 }
 
 /*
@@ -1178,10 +1182,17 @@ func (p *Panel) moved(store *config.Store, x, y, width int) {
 		p.place(store, x, y, 0)
 		return
 	}
-	p.do(func() {
+	save := func() {
 		shift := p.drawerShift(float32(width))
 		p.place(store, x+shift, y, shift)
-	})
+	}
+	// The place reported as the window closed arrives after its loop, and is
+	// saved all the same: it draws nothing.
+	if p.ended.Load() {
+		save()
+		return
+	}
+	p.do(save)
 }
 
 /*
@@ -1537,6 +1548,9 @@ func Start(o Options) error {
 		}
 	}
 	p.measureDock()
+	if o.Store != nil {
+		p.restoreLayout(o.Store.Config())
+	}
 	p.Poll(ctx)
 
 	p.win.ShowAndRun()

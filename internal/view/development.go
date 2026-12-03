@@ -417,6 +417,7 @@ func Development(accounts, forges []Detail) Detail {
 		ID:      DetailAccounts,
 		Title:   DevTitle,
 		Parts:   parts,
+		Whole:   true,
 	}
 }
 

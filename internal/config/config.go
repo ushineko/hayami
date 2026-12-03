@@ -118,6 +118,15 @@ type Config struct {
 	// compositor's choice.
 	DockScreen string `json:"dockScreen,omitempty"`
 
+	// OpenDetails are the details whose drawers are out, in the order they
+	// were opened, Filled whether they fill the room beside a floating panel,
+	// and Tucked whether it is tucked into its corner (spec 121 R21). They
+	// are how the panel last was, as its position is, and not choices a
+	// preferences page offers.
+	OpenDetails []OpenDetail `json:"openDetails,omitempty"`
+	Filled      bool         `json:"filled,omitempty"`
+	Tucked      bool         `json:"tucked,omitempty"`
+
 	// X and Y are where the panel last was, in the compositor's coordinates.
 	//
 	// Kept because a Wayland client cannot place itself and cannot read
@@ -147,6 +156,12 @@ type Config struct {
 	// SectionSettings are each section's own settings, by section key, each
 	// decoded by the Setting the section declares (sections.go, spec 046).
 	SectionSettings map[string]json.RawMessage `json:"sectionSettings,omitempty"`
+}
+
+// OpenDetail names a detail that was out: its section's key and its own ID.
+type OpenDetail struct {
+	Section string `json:"section"`
+	Detail  string `json:"detail"`
 }
 
 // Position is where the panel last was, and whether it has ever been told.

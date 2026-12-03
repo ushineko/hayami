@@ -837,3 +837,12 @@ func MeasureDock(p *Panel) { p.measureDock() }
 // poll does.
 func EndDraws(p *Panel)     { p.endDraws() }
 func Do(p *Panel, f func()) { p.do(f) }
+
+// RestoreLayout puts back what was out, as a start does, and Restoring is
+// whether it is still at it.
+func RestoreLayout(p *Panel, c config.Config) { p.restoreLayout(c) }
+func Restoring(p *Panel) bool                 { return p.restoring }
+func ToggleFill(p *Panel)                     { p.toggleFill() }
+
+// UseStore gives a panel built without settings a store to keep its layout in.
+func UseStore(p *Panel, s *config.Store) { p.opts.Store = s }

@@ -64,6 +64,7 @@ func (p *Panel) askTuck() {
 // when it unfolds, at once.
 func (p *Panel) tuckChanged(tucked bool) {
 	p.tucked.Store(tucked)
+	p.keepLayout()
 	if tucked {
 		p.win.Panel().SetFillable(false, nil)
 		for _, d := range p.openDrawers() {

@@ -403,6 +403,7 @@ several out it closes them all. A Shift-click is shiftTapped. A click on a
 card with no detail does nothing.
 */
 func (p *Panel) tapped(tap glance.Tap) {
+	p.restoring = false // what is out is the person's from here
 	section, opens := p.subject(tap)
 	det, ok := p.detailer(section)
 	if !ok || opens == "" {
@@ -502,6 +503,9 @@ func (p *Panel) addDrawer(det panel.Detailer, section, id string) {
 func (p *Panel) placeNew(fits bool, det panel.Detailer, section, id string) {
 	if p.showing(section, id) != nil {
 		return // opened meanwhile, by another click
+	}
+	if !fits && p.restoring {
+		return // put back, it does not take another's place
 	}
 	if !fits {
 		out := p.win.Panel().Outermost()
@@ -1294,9 +1298,11 @@ func (p *Panel) renderParts(d *drawer, detail view.Detail) {
 		}
 	}
 	if reshaped {
-		// A part that fills the drawer wants what there is; without one the
-		// whole is as tall as it is.
-		p.shareStrip(d, !slices.ContainsFunc(detail.Parts, func(part view.Detail) bool { return part.Fit }))
+		// A part that fills the drawer wants what there is. A breakdown whose
+		// lines come and go as it is read, the peers, takes its part of the
+		// strip as a list does: sized to its content it moved every drawer
+		// at each reading.
+		p.shareStrip(d, detail.Whole && !slices.ContainsFunc(detail.Parts, func(part view.Detail) bool { return part.Fit }))
 	}
 	for i, part := range detail.Parts {
 		if part.Fit {

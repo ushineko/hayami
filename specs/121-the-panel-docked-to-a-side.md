@@ -233,10 +233,13 @@ the strip follows the docked screen, and a hidden panel keeps its strip.
   and they do not move.
 - R9 **The drawers fill the strip** to its end, and share it again as one
   opens or closes; Fill is not offered. At the top and bottom each is made
-  wider by the same, as Fill does. At the left and right a breakdown that is read whole
+  wider by the same, as Fill does. At the left and right the one breakdown that is read whole
   (Development) is as tall as its content, or an equal part where that is
   less; the lists take the rest equally. With no list open the column ends
-  with its content. A list's summary and its history are drawn where five
+  with its content. A reading does not change a drawer's height: a breakdown
+  whose lines come and go, as the peers' do, takes an equal part as a list
+  does (the first build sized it to its content, and every drawer moved
+  at each reading). A list's summary and its history are drawn where five
   lines of the list are left (ten while floating). Another drawer fits while
   each would still have spec 120's height, or in a row its own width.
 - R10 **The panel stays where it is docked.** It cannot be dragged; the
@@ -269,6 +272,18 @@ the strip follows the docked screen, and a hidden panel keeps its strip.
   titlebar, on both platforms. Only the panel's window docks.
 - R15 **The right-click menu, the detail drawers' keys, the opacity and the
   translucency are unchanged** while docked.
+
+### Coming back
+
+- R21 **The panel comes back as it was** after a restart, docked or floating:
+  the same drawers in the same order, filled if they were filled, tucked if it
+  was tucked (asked for by the operator on 2026-12-02; it replaces spec 060
+  R19). A change to Dock restarts the panel (R4), so without this each change
+  closed every drawer. What is out is saved at each change. A drill comes back
+  as the list it was reached through, since its process or peer may be gone.
+  A detail whose section is hidden, or that is no longer offered, or for which
+  there is no longer room, is left out. A click while the drawers are being
+  put back ends it.
 
 ### Everything else is unchanged
 
@@ -350,6 +365,9 @@ the strip follows the docked screen, and a hidden panel keeps its strip.
       maximized window fits beside the strip and the primary screen's
       maximized window is unchanged; docked on the edge where the two screens
       meet, the same (R11). Geometry from KWin and `GetWindowRect`.
+- [ ] The drawers, their order, Fill and the tuck come back after a quit, a
+      kill and a change of Dock (headless, and on a real window docked and
+      floating) (R21).
 - [ ] Quitting and killing the panel give the strip back on both platforms
       (R13).
 - [ ] Turning Dock off restarts the panel floating where it was before

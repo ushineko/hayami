@@ -1,6 +1,7 @@
 package gui_test
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -10,6 +11,7 @@ import (
 
 	"github.com/ushineko/hayami/internal/config"
 	"github.com/ushineko/hayami/internal/gui"
+	"github.com/ushineko/hayami/internal/view"
 )
 
 // Spec 121 R7. Docked, the drawers go along the edge, below the cards at a
@@ -155,4 +157,51 @@ func TestNothingIsDrawnOnceTheWindowHasGone(t *testing.T) {
 	gui.EndDraws(p)
 	gui.Do(p, func() { drawn++ })
 	assert.Equal(t, 1, drawn, "drawn after the end")
+}
+
+// A breakdown that changes as it is read, the peers, keeps its part of the
+// strip: sized to its content, every drawer moved at each reading. One that is
+// read whole is as tall as its content.
+func TestAReadingDoesNotShareTheStripAgain(t *testing.T) {
+	gui.SettleRoomAtOnce(t)
+	peers := func(n int, whole bool) view.Detail {
+		part := view.Detail{Section: "net", ID: view.DetailPeers, Title: "eth0"}
+		for i := range n {
+			part.Lines = append(part.Lines, view.PeerLine(fmt.Sprintf("peer %d", i), 0, 1024, 512))
+		}
+		return view.Detail{Section: "net", ID: view.DetailPeers, Title: "Peers", Parts: []view.Detail{part}, Whole: whole}
+	}
+	net := newDetailSource("net", view.Section{Title: "Net", Opens: view.DetailPeers,
+		Rows: []view.Row{{ID: "eth0", Label: "eth0", Value: "1"}}},
+		map[string]view.Detail{view.DetailPeers: peers(3, false)})
+	d := &compositor{below: 1200, answers: true}
+	p, await := dockedPanel(t, config.DockRight, d, coolerDetails(), net)
+	gui.MeasureDock(p)
+	await("the strip", func() bool { return gui.Strip(p) > 0 })
+	d.mu.Lock()
+	d.answers = false
+	d.mu.Unlock()
+
+	gui.ShiftTapSection(p, "cooler")
+	await("the list", func() bool { return len(gui.OpenDrawers(p)) == 1 })
+	gui.ShiftTapSection(p, "net")
+	await("the peers", func() bool { return len(gui.OpenDrawers(p)) == 2 })
+	read := func() {
+		was, _ := net.count(view.DetailPeers)
+		await("readings", func() bool { n, _ := net.count(view.DetailPeers); return n > was+2 })
+	}
+	read()
+	before := gui.DrawerHeights(p)
+	assert.InDelta(t, before[0], before[1], 40, "not an equal part")
+	for _, n := range []int{9, 1, 6} {
+		net.set(view.DetailPeers, peers(n, false))
+		read()
+		assert.Equal(t, before, gui.DrawerHeights(p), "with %d peers", n)
+	}
+
+	net.set(view.DetailPeers, peers(2, true))
+	read()
+	after := gui.DrawerHeights(p)
+	assert.Less(t, after[1], before[1], "read whole, it took more than it needs")
+	assert.Greater(t, after[0], before[0], "the list did not take the rest")
 }

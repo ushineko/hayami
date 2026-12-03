@@ -130,6 +130,7 @@ Verification.
   while the filter exists. The window asks them through a seam (`gui.Desk`),
   and a panel built without one asks nothing: a test never reaches the desk.
 - R19 The drawer's state is not kept across a restart: the panel opens closed.
+  (Superseded by spec 121 R21: the panel comes back as it was.)
 - R20 In the row arrangement a click on a line opens its detail as in the
   others.
 
