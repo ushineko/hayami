@@ -219,9 +219,10 @@ installer: build ## Build the Linux installers into dist/ with fynstall
 .PHONY: vuln
 vuln: ## Scan for known vulnerabilities, before every tagged release
 	go run golang.org/x/vuln/cmd/govulncheck@latest ./...
-	@# govulncheck asks about a replaced module by the fork's path, and Fyne's
-	@# advisories are filed under its own, so its source is scanned as well: a
-	@# copy without the replace, at the commit the fork is based on (spec 084).
+	@# govulncheck asks about a replaced module by the fork's path, and the
+	@# advisories of Fyne and GLFW are filed under their own, so their source
+	@# is scanned as well: a copy without the replaces, at the commits the
+	@# forks are based on (specs 084 and 121).
 	@# The copy is of the directory as it stands, which the first scan reads,
 	@# not of what git holds: its index has only what is staged (#432). Go
 	@# skips directories whose names start with a dot, so the glob leaving
@@ -232,8 +233,8 @@ vuln: ## Scan for known vulnerabilities, before every tagged release
 		for f in ./*; do \
 			case "$$f" in ./dist|./hayami|./hayami-tui) ;; *) cp -R "$$f" "$$tmp/" || exit 1 ;; esac; \
 		done && \
-		GOWORK=off go -C "$$tmp" mod edit -dropreplace=fyne.io/fyne/v2 && \
-		GOWORK=off go -C "$$tmp" mod download fyne.io/fyne/v2 && \
+		GOWORK=off go -C "$$tmp" mod edit -dropreplace=fyne.io/fyne/v2 -dropreplace=github.com/go-gl/glfw/v3.4/glfw && \
+		GOWORK=off go -C "$$tmp" mod download fyne.io/fyne/v2 github.com/go-gl/glfw/v3.4/glfw && \
 		GOWORK=off go run golang.org/x/vuln/cmd/govulncheck@latest -C "$$tmp" ./...
 
 .PHONY: clean

@@ -4,9 +4,18 @@
 
 ## Status: INCOMPLETE
 
+Plasma is built. Windows (R19) is not, and follows in a PR of its own; the
+criteria that name both platforms stay open until then.
+
 ## Executive Summary
 
-(Filled in before the PR.)
+On KDE Plasma the panel docks to any edge of a screen. Its window is a layer
+surface, made by a small fork of GLFW, and the strip it reserves is its own size
+and follows it, so maximized windows make room. Its drawers fill the edge, and it
+comes back with them after a restart, which a change to Dock is. A reviewer should
+look first at `remakeLayerSurface` in the fork's `wl_window.c`,
+`internal/gui/dock.go`, `internal/gui/layout.go`, and the B7 paragraphs on the two
+forks in `docs/threat-model.md`.
 
 ## Context
 
@@ -327,8 +336,9 @@ the strip follows the docked screen, and a hidden panel keeps its strip.
       (layer-shell; XWayland dropped).
 - [x] The open questions in R4, R11 and R12 are settled with the operator
       (restart, follow the docked screen, keep the strip while hidden).
-- [ ] `config`: Dock resolves off, left, right, top and bottom, and anything else to
-      off; the gap resolves to 0 when unset or negative (unit tests).
+- [x] `config`: Dock resolves off, left, right, top and bottom, and anything else to
+      off; the gap resolves to 0 when unset or negative, and to the largest
+      offered when more (unit tests).
 - [ ] The capability check offers Dock on a session with layer-shell v5 and
       on Windows, and not on X11, under XWayland, with layer-shell older than
       v5, or on macOS (unit test on the check, fed sessions); the
@@ -339,14 +349,14 @@ the strip follows the docked screen, and a hidden panel keeps its strip.
       lost it), takes its strip again when shown after a hide (the maximize
       area returns to the docked width), and is made again on another
       screen when its own goes.
-- [ ] Real window, Plasma, docked right: a maximized window's right edge is
+- [x] Real window, Plasma, docked right: a maximized window's right edge is
       the strip's left edge, from KWin's geometry and a screenshot
       (falsified by docking with an exclusive zone of 0).
-- [ ] Real window, Plasma, left and right: the drawers open below the cards
+- [x] Real window, Plasma, left and right: the drawers open below the cards
       and reach the bottom of the work area, one or several; a maximized
       window's edge is the panel's edge with and without a drawer wider than
       the cards (R7–R9).
-- [ ] Real window, Plasma, top and bottom: the cards are as they are while
+- [x] Real window, Plasma, top and bottom: the cards are as they are while
       floating, the drawers beside them reach the end of the edge, and a
       maximized window starts or ends at the panel and does not move as they
       open (R6–R9).
@@ -370,11 +380,11 @@ the strip follows the docked screen, and a hidden panel keeps its strip.
       floating) (R21).
 - [ ] Quitting and killing the panel give the strip back on both platforms
       (R13).
-- [ ] Turning Dock off restarts the panel floating where it was before
+- [x] Turning Dock off restarts the panel floating where it was before
       docking (R4, R10).
 - [ ] With Dock off, the spec 120 real-window checks pass unchanged on both
       platforms (R16).
-- [ ] `docs/architecture.md` (the GLFW fork beside the Fyne fork) and
+- [x] `docs/architecture.md` (the GLFW fork beside the Fyne fork) and
       `docs/threat-model.md` (B5, B7) updated; the README says what Dock
       does; a changelog line under `### Unreleased`.
 
@@ -487,6 +497,17 @@ browser maximized. Geometry from KWin.
 
 KWin names a layer surface after the program's file, not its app ID, so the
 room script looks for the running program's own name.
+
+**A screen that goes, on a headless KWin 6.8 with two virtual screens.** The real
+panel, docked on one of them. When the screen was switched off the compositor
+closed the layer surface; the panel made the next within a millisecond on the
+screen left, and made it again on the named one when it returned. It drew its
+clock each second throughout, also when the screens slept first. A real monitor
+that sleeps and drops off is the check left for the desk (R11).
+
+**A KWin tile keeps its share of what is left.** A window tiled to start 15 % down
+the portrait screen, to leave room for a floating panel, started 15 % down what
+the docked panel left, and so left the room twice. Maximized windows do not.
 
 ## Gaps found
 

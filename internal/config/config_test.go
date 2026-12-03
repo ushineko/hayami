@@ -291,7 +291,7 @@ func TestDockIsOffUnlessItNamesAnEdge(t *testing.T) {
 	} {
 		assert.Equal(t, want, config.Config{Dock: dock}.DockOrOff(), dock)
 	}
-	for gap, want := range map[int]int{-3: 0, 0: 0, 8: 8} {
+	for gap, want := range map[int]int{-3: 0, 0: 0, 8: 8, 90000: config.MaxDockGap} {
 		assert.Equal(t, want, config.Config{DockGap: gap}.DockGapOrDefault())
 	}
 }

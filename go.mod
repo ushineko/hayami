@@ -17,7 +17,7 @@ require (
 	github.com/spf13/cobra v1.10.2
 	github.com/srwiley/rasterx v0.0.0-20220730225603-2ab79fcdd4ef
 	github.com/stretchr/testify v1.12.1
-	github.com/ushineko/fynedesygn v0.1.128-0.20261203032554-f58fec830e61
+	github.com/ushineko/fynedesygn v0.1.128-0.20261203034436-651181756cb6
 	github.com/ushineko/fynstall v0.2.6
 	github.com/ushineko/sanshoku v0.6.0
 	gitlab.com/gitlab-org/api/client-go v1.46.0
@@ -97,11 +97,13 @@ require (
 //   - golang.org/x/image at v0.43.0, past four TIFF decoder advisories;
 //   - a picture no bigger than where it is drawn is not resampled;
 //   - fallback fonts are parsed when a rune needs them, not with every style;
-//   - an RGBA image with fewer pixels than its size is not uploaded to GL.
+//   - an RGBA image with fewer pixels than its size is not uploaded to GL;
+//   - on Wayland, a window told to redraw does not wait for a frame from before
+//     its surface was taken off the screen, which left it blank (spec 121).
 // Drop this for the first tagged Fyne release that carries them all.
-replace fyne.io/fyne/v2 => github.com/ushineko/fyne/v2 v2.9.0-ushineko.6
+replace fyne.io/fyne/v2 => github.com/ushineko/fyne/v2 v2.9.0-ushineko.6.0.20261203035906-f018ef36f2b3
 
 // GLFW cannot make a layer surface, which is what docks the panel on Wayland
 // (spec 121). The fork makes the first window one when the panel asks for it
 // through the environment, and is otherwise the version it starts from.
-replace github.com/go-gl/glfw/v3.4/glfw => github.com/ushineko/glfw/v3.4/glfw v0.1.0-pre.2.0.20261203030628-75c4a5eac2db
+replace github.com/go-gl/glfw/v3.4/glfw => github.com/ushineko/glfw/v3.4/glfw v0.1.0-pre.2.0.20261203035903-afcc876e57b4

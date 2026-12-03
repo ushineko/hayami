@@ -189,6 +189,9 @@ func TestAReadingDoesNotShareTheStripAgain(t *testing.T) {
 	read := func() {
 		was, _ := net.count(view.DetailPeers)
 		await("readings", func() bool { n, _ := net.count(view.DetailPeers); return n > was+2 })
+		// The third reading is taken once the second's draw is queued, and
+		// this draws it.
+		await("their draws", func() bool { return true })
 	}
 	read()
 	before := gui.DrawerHeights(p)

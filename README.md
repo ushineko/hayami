@@ -124,6 +124,26 @@ its side, and Fill makes them taller until the panel reaches the top or
 bottom of the screen. The cards stay where they are on the screen. Plasma
 and Windows only.
 
+**Docked to an edge.** On KDE Plasma the panel can hold an edge of the screen,
+as a taskbar does. Choose **Dock** on the Window page of Preferences: the left,
+right, top or bottom edge of the screen the panel is on. Maximized windows on
+that screen fit beside it, and make room as it grows; a full-screen window
+covers it. The details always fill the edge. At the left and right they stand
+below the cards and share the height, and at the top and bottom they stand
+beside the cards and share the width. **Gap** keeps some space from the
+desktop's own panel, for one that draws past the room it takes. Changing either
+restarts the panel, which comes back with its drawers open. A docked panel
+cannot be dragged or tucked; turn Dock off and it floats where it was before.
+If its screen is switched off it is meant to move to another and come back.
+
+Windows you have put in a KWin tile keep their share of the room that is left,
+so a tile that left space for a floating panel leaves it again below a docked
+one. Maximize the window, or change the tile.
+
+Dock needs a Wayland session whose compositor has layer-shell version 5, which
+Plasma 6.8 has and GNOME does not. Where it is missing the setting is not shown.
+It is not there on Windows or macOS yet.
+
 The Memory drawer sums up the machine over its list: the memory used of the
 total, with a bar, what is available, the cache (buff/cache on Linux, the
 system cache on Windows), and the swap or the page file in use of its size,
@@ -159,7 +179,12 @@ hayami's icon, at the cards' bottom corner nearest the screen's edge. Click
 the square to bring the panel back where it was, drawers and all. While
 tucked nothing is read. The square moves the way the panel does (Meta-drag
 on Plasma, a drag on Windows), and the panel unfolds from wherever it is put,
-kept inside the screen. A restart always opens the panel, not the square.
+kept inside the screen.
+
+**It comes back as it was.** A restart brings back the drawers that were open,
+in their order, filled if they were, and the panel tucked if it was. A page
+opened from a row in a list comes back as the list. A drawer is left out when
+its section is hidden or the screen has no room for it.
 
 Nothing here is read until the drawer is open, and it stops when the drawer
 closes. The drawers open on whichever side of the panel the screen has room
@@ -449,8 +474,8 @@ The preferences window has four pages:
   and whether every peripheral goes on one line, so the panel grows wider
   instead of taller past two devices (the window's; a pane wraps).
 - **Window**: the panel's fonts and text size, how opaque its cards are, the
-  KWin rule on Linux, the side the detail drawer opens on, and on Windows
-  whether it hides for a full-screen app.
+  KWin rule on Linux, the side the detail drawer opens on, the edge it is
+  docked to on Plasma, and on Windows whether it hides for a full-screen app.
 - **Appearance**: the preferences window's own colour scheme, fonts and scale.
 - **About**: the version, where files live, and this README.
 
@@ -805,10 +830,7 @@ nothing once the program has gone.
 #### Not yet confirmed on Linux
 
 Recent work was tested on Windows. On Linux, these have not yet been checked
-on hardware: the AULA F75, the Wi-Fi row through nl80211, and KWin covering
-the panel for a full-screen app. The detail drawer's lists were read on
-Linux from the command line; the drawer itself has not been clicked on a
-Plasma desktop.
+on hardware: the AULA F75, and the Wi-Fi row through nl80211.
 
 ## Architecture
 
@@ -871,6 +893,17 @@ MIT. See
   as its widest drawer, each drawer a fixed height held to the room, Fill
   reaches the top or bottom of the screen, and the cards stay where they are
   (spec 120, #435).
+- **Added**: on KDE Plasma the panel docks to the left, right, top or bottom
+  edge of the screen: Dock and Gap, on the Window page of Preferences.
+  Maximized windows fit beside it and make room as it grows, and its details
+  fill the edge. The panel builds on a fork of GLFW for it, which can make the
+  window a layer surface (spec 121, #436).
+- **Added**: the panel comes back with the drawers it had, in their order,
+  filled or tucked if it was. It opened closed before (spec 121, #436).
+- **Fixed**: a reading that arrived as the panel quit could crash it before its
+  settings were saved.
+- **Changed**: `make vuln`'s second scan reads upstream GLFW as well as
+  upstream Fyne, since both are replaced by forks.
 - **Changed**: the panel builds on the Fyne fork's `v2.9.0-ushineko.6`, a
   newer Fyne base with fixes for fonts kept after a theme change, widgets
   held for a minute after they leave the window, fallback fonts parsed before

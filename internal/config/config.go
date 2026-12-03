@@ -254,8 +254,9 @@ func (c Config) DockOrOff() string {
 	return DockOff
 }
 
-// DockGapOrDefault is DockGap with a negative one resolved: none.
-func (c Config) DockGapOrDefault() int { return max(0, c.DockGap) }
+// DockGapOrDefault is DockGap held to what the preferences offer: a file edited
+// by hand does not put the panel off its screen.
+func (c Config) DockGapOrDefault() int { return min(max(0, c.DockGap), MaxDockGap) }
 
 // HidesForFullscreen is HideForFullscreen with the unset nil resolved: on.
 func (c Config) HidesForFullscreen() bool {

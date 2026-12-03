@@ -109,5 +109,21 @@ func TestTheDockRequestIsSetAndTakenOutAgain(t *testing.T) {
 	require.NoError(t, Dock("right", 8, "DP-2"))
 	assert.Equal(t, "right:auto:8:DP-2", os.Getenv(layerShellEnv))
 	assert.Equal(t, "wayland", os.Getenv("FYNE_PLATFORM"))
-	assert.Equal(t, []string{"A=1", "B=2"}, Undocked([]string{"A=1", layerShellEnv + "=right:1:0:", "B=2"}))
+
+	env := []string{"A=1", layerShellEnv + "=right:1:0:", "FYNE_PLATFORM=wayland", "B=2"}
+	assert.Equal(t, []string{"A=1", "B=2", "FYNE_PLATFORM="}, Undocked(env), "as it was set before")
+	require.NoError(t, os.Unsetenv("FYNE_PLATFORM"))
+	require.NoError(t, Dock("right", 8, "DP-2"))
+	assert.Equal(t, []string{"A=1", "B=2"}, Undocked(env), "as it was: not set")
+	floating := []string{"A=1", "FYNE_PLATFORM=x11"}
+	assert.Equal(t, floating, Undocked(floating), "a panel that was not docked changed nothing")
+}
+
+// A screen's name edited into nonsense is the compositor's choice of screen,
+// not a panel that cannot start.
+func TestAScreenNoCompositorCanHaveIsItsChoice(t *testing.T) {
+	t.Setenv(layerShellEnv, "")
+	t.Setenv("FYNE_PLATFORM", "")
+	require.NoError(t, Dock("left", 0, "DP\x00-2"))
+	assert.Equal(t, "left:auto:0:", os.Getenv(layerShellEnv))
 }

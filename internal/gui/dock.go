@@ -135,9 +135,19 @@ func (p *Panel) shareStrip(d *drawer, whole bool) {
 	}
 }
 
-// requestDock asks for the window, not yet shown, to be docked.
-func (p *Panel) requestDock(c config.Config) error {
-	return desktop.Dock(p.opts.Dock, c.DockGapOrDefault(), c.DockScreen)
+// requestDock asks for the panel's window, not yet made, to be docked as the
+// settings say, and returns the edge: none where it cannot be, and the panel
+// floats.
+func requestDock(c config.Config) string {
+	edge := dockable(c)
+	if edge == "" {
+		return ""
+	}
+	if err := desktop.Dock(edge, c.DockGapOrDefault(), c.DockScreen); err != nil {
+		fmt.Fprintln(os.Stderr, "hayami: the panel floats:", err)
+		return ""
+	}
+	return edge
 }
 
 // followDock starts the panel again when the settings ask for another window

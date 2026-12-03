@@ -529,6 +529,16 @@ something else between hayami reading it and acting on it.
   keeps a quitting panel from tidying up: the scripts stay loaded and still
   act only on the panel's window. Such a process can already load and
   unload KWin scripts itself, so nothing is gained by it.
+- Docked to an edge (spec 121), the panel changes the area the compositor
+  maximizes other programs' windows into, on its own screen and only while Dock
+  is on. It asks for that with the compositor's own protocol, a layer surface
+  whose reserved strip is the panel's own size, and the compositor takes the
+  strip back when the connection ends, a killed panel's included. Whether the
+  compositor can do it is read from its socket in the session's runtime
+  directory, with a time limit, and a malformed answer is an error
+  (`internal/desktop/dock_linux.go`). To change Dock the panel replaces its
+  own process with the program it was started from, with its own arguments and
+  environment (`startAgain`, `internal/gui/dock.go`).
 - VPN health checks send one ICMP echo and look up one name per check, at the
   interval chosen, only for a tunnel that is connected and only to a target in the
   settings (`internal/core/vpncheck_linux.go`, spec 085). A settings file aiming a
@@ -707,11 +717,12 @@ account.
 **Defences.**
 
 - `make vuln` (govulncheck) before every tagged release. It scans twice while
-  Fyne is replaced by a fork: govulncheck asks about a replaced module by the
-  fork's path and Fyne's advisories are under its own, so the second scan drops
-  the `replace` (spec 084). That reads upstream's source at the fork's base, not
-  the fork's own commits. Both scans read the working tree, staged or not
-  (#432).
+  Fyne and GLFW are replaced by forks: govulncheck asks about a replaced module
+  by the fork's path and their advisories are under their own, so the second scan
+  drops both `replace` lines (specs 084 and 121). That reads upstream's source at
+  the forks' bases, not the forks' own commits. Both scans read the working tree,
+  staged or not (#432). govulncheck reads Go: GLFW's C library, upstream's or the
+  fork's, is seen by neither scan.
 - The PawnIO modules are PawnIO.Modules 0.2.12's, committed unchanged with
   their licence, and pinned by SHA-256 (`TestTheModulesAreTheReleasesOwn` in
   `internal/sensorhelper/modules`). A change to either is a change of what
@@ -803,6 +814,15 @@ and not reviewed here, and moving it by hand skips Dependabot's week. Nothing
 proposes the fork's updates, since Dependabot does not follow a `replace`, so an
 upstream fix reaches hayami when someone moves the fork. The `replace` goes at
 the first tagged Fyne release that carries its fixes.
+
+GLFW is a second fork, `github.com/ushineko/glfw`, taken the same way (spec 121)
+and held the same way by `go.sum` and the checksum database. It is C, compiled
+into the desktop panel, which runs as the person. Nothing of it is linked into
+`hayami-tui`, so none runs in a helper or as root. It is upstream's version that
+Fyne requires with one change, in the Wayland window code, and the code
+`wayland-scanner` generates for one protocol. An advisory against GLFW's C code
+has to be read by a person, as before the fork. It has no ruleset either, and
+Dependabot does not follow it.
 
 **Not yet known.** Builds are not reproducible, so provenance says which
 workflow built a file, not that the same source always builds the same
@@ -904,6 +924,7 @@ the goal of a working proof of concept.
 | 2026-11-03 | B3 | The adversarial review of spec 082 (the remembered plan, #286): one reviewer given the code and the attackers, then a separate refutation pass. Read-only. | Two paths, both refuted: neither gives an attacker anything the files hayami already reads did not. One part held as a bug without an attacker, a profile named like the plan sharing its caption; fixed before merge. |
 | 2026-12-01 | B7 | The adversarial review of spec 119 (the Fyne fork on a newer base, #431): one reviewer given the change, the fork's twelve commits and the upstream base's move, and the attackers (someone pushing to the fork or to upstream Fyne, the author of a font or image the panel reads), then a separate refutation pass against the code. Read-only; the scans repeated on the desk. | Nothing crossed a boundary. `make vuln`'s second scan copies the git index, so before a change is staged it scans the base `main` requires, not the new one: reproduced, and filed (#432). A hand-built RGBA image whose pixels are fewer than its bounds reaches the GL upload without a copy, as it already could at its drawn size: out of hayami's reach, which shows no raster image, and noted for the fork. Refuted: the sweep destroying a renderer still drawn (below). |
 | 2026-12-01 | B7 | The adversarial review of the fix for #432 (`make vuln`'s second scan): one reviewer given the change, with experiments in a scratch repository, then a refutation pass on the desk. | Nothing crossed a boundary. The first fix, a scratch index built with `git add -A`, kept two faults of #432's kind and added one: a file flagged assume-unchanged was copied at its staged version and the scan passed; one flagged skip-worktree was left out; and every untracked file was written into the repository's objects. Replaced before merge by a copy of the directory that leaves git out, with `GOWORK` off; each case pinned by a probe that fails on #432's behaviour. Refuted: a filter command run by the copy, which needs a git config its writer could use to change the Makefile itself. |
+| 2026-12-02 | B5, B7 | The adversarial review of spec 121 (the panel docked to an edge, #436: the GLFW fork, the layer-shell check, the restart, the saved layout, the KWin scripts for an untitled window): one reviewer given the code and five attackers (the forks' and libraries' writers, a same-account program, another account, a hostile compositor, the privileged paths), with a throwaway compositor and a headless KWin, then its one memory-safety finding reproduced apart from it. Read-only. | Nothing crossed a boundary. Fixed before merge: a compositor that closes each layer surface as it is made, as one with no screen left may, ran the fork's handler inside itself until the stack was gone (now the event loop makes the next one, only while there is a screen and at most eight in a row; the same run under ASan and UBSan ends normally). The fix's first form left a frame in between that was never reported done, and the window blank: found on the headless KWin, closed in the GLFW fork and in the Fyne fork. Also fixed, each a fault without an attacker: the Wayland platform asked for after the toolkit had chosen one; the restart keeping it; a failed settings write ending the panel where it should start again; a screen's name or a gap edited by hand stopping the panel or putting it off the screen. Checked: below. |
 
 ## Checked
 
@@ -1126,6 +1147,28 @@ stops each. A review starts by reading these.
 - A relayed challenge: the client's proof binds the service's nonce and its
   own, so a proof taken from one connection opens no other; a program holding
   the port cannot relay to the service, which is not listening there.
+
+### B5, B7, spec 121's docked panel, 2026-12-02
+
+- The GLFW fork's base: upstream's tag `v3.4/glfw/v0.1.0-pre.2` is the same
+  commit in the fork, with the fork's commits on top. The layer-shell protocol
+  file is wlr-protocols' own, and the code generated from it is byte for byte
+  what `wayland-scanner` makes.
+- Another version reaching a build: `go.mod` names each commit, `go.sum` holds
+  its hash, and the checksum database is on, so a push to a fork or a moved tag
+  changes nothing without a `go.mod` change.
+- The GLFW fork in `hayami-tui`: no GLFW package is linked into it on Linux or
+  Windows, so none runs as root or in a helper.
+- JavaScript carried into KWin by the program's file name or a bus name: both
+  are quoted into the script, and what Go's quoting and JavaScript's differ on
+  gives a wrong string and nothing more.
+- A window of the same class with no title: it can skew the room the panel is
+  told of, and so its drawers' sizes. Docked, no script moves a window.
+- The restart running another program: it runs `os.Executable()`, not a name
+  looked up, and who can replace that file could already run code as the person.
+- A hostile compositor: the Go reader of the registry bounds each message and
+  checks each length before it slices, within half a second in all; the fork
+  bounds the output's name and holds sizes to at least one.
 
 ### B7, spec 119's Fyne fork move, 2026-12-01
 

@@ -1490,7 +1490,7 @@ func Start(o Options) error {
 
 	o.Sections = sections
 	if o.Store != nil {
-		o.Dock = dockable(o.Store.Config())
+		o.Dock = requestDock(o.Store.Config())
 	}
 	if o.Dock != "" {
 		o.Desk = desktop.NewDockedDrawer()
@@ -1535,11 +1535,6 @@ func Start(o Options) error {
 	if o.Store != nil {
 		p.Apply(o.Store.Config())
 	}
-	if p.docked() {
-		if err := p.requestDock(o.Store.Config()); err != nil {
-			return err
-		}
-	}
 	if o.Preferences != "" && open != nil {
 		if p.docked() {
 			afterPanel(a, func() { open(o.Preferences) })
@@ -1567,15 +1562,19 @@ func Start(o Options) error {
 	// the one that matters -- is in the store's memory with a write
 	// scheduled a second later, and the process does not last a second.
 	forget()
+	var unsaved error
 	if o.Store != nil {
-		if err := o.Store.Close(); err != nil {
-			return err
-		}
+		unsaved = o.Store.Close()
 	}
 	if again {
+		// Settings that could not be written are no reason to end without a
+		// panel: it starts again as they are on disk.
+		if unsaved != nil {
+			fmt.Fprintln(os.Stderr, "hayami:", unsaved)
+		}
 		return startAgain()
 	}
-	return nil
+	return unsaved
 }
 
 /*
