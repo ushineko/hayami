@@ -181,9 +181,8 @@ func (w *Window) dock(c config.Config) []fyne.CanvasObject {
 		widget.NewSeparator(),
 		container.NewBorder(nil, nil, widget.NewLabel("Dock"), nil, edge),
 		widgets.DimWrapped("Keeps a strip along one edge of the panel's screen for the panel, as deep as " +
-			"the panel is. Maximized windows fit beside it and make room as details open. Down a side " +
-			"the details fill the strip below the cards; along the top or bottom the cards stand side " +
-			"by side with the details after them."),
+			"the panel is. Maximized windows fit beside it and make room as it grows. Details fill the " +
+			"strip: below the cards down a side, and beside them along the top or bottom."),
 		container.NewBorder(nil, nil, widget.NewLabel("Gap"), value, gap),
 		widgets.DimWrapped("The space kept from the desktop's own panel above, or below at the bottom " +
 			"edge, for one that draws past the room it takes. " +

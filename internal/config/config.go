@@ -219,7 +219,7 @@ const (
 	DockOff   = "off"
 	DockLeft  = "left"
 	DockRight = "right"
-	// DockTop and DockBottom stand the cards side by side along the edge.
+	// DockTop and DockBottom open the drawers beside the cards.
 	DockTop    = "top"
 	DockBottom = "bottom"
 )

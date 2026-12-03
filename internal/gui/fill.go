@@ -36,9 +36,9 @@ func (p *Panel) offerFill() {
 		pn.SetFillable(false, nil)
 		return
 	}
-	// Docked down a side the drawers fill the strip already (spec 121 R9),
-	// and each change of them changes the others' height.
-	if p.dockedDown() {
+	// Docked, the drawers fill the strip already (spec 121 R9), and each
+	// change of them changes the others' size.
+	if p.docked() {
 		pn.SetFillable(false, nil)
 		p.renderOpen()
 		p.measureDock()

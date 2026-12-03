@@ -39,8 +39,11 @@ Decided with the operator after running the first build on the desk
 - **Docked drawers fill the strip.** At spec 120's fixed height over half of
   the portrait strip was empty, and the process lists were too short for
   their history.
-- **Top and bottom edges**, with the cards side by side and the drawers
-  beyond them along the edge.
+- **Top and bottom edges**, with the drawers beside the cards along the edge.
+  The first build stood the cards side by side in columns. On the portrait
+  screen that was uneven, and the panel changing from a stack to columns at
+  its start left KWin's unmaximized windows below the taller shape. The
+  operator asked for the floating panel's own layout with its drawers filled.
 
 ## The spike
 
@@ -219,8 +222,7 @@ the strip follows the docked screen, and a hidden panel keeps its strip.
   the strip.
 - R6 **The cards sit in a corner of the strip**, the gap (R3) from the work
   area's edge: the top corner at the left and right, the left corner at the
-  top and bottom. At the top and bottom they stand side by side, whatever
-  the arrangement says, in as many columns as leave room for one drawer.
+  top and bottom. They are arranged as they are while floating.
 - R7 **The drawers open along the edge** while the panel is docked, whatever
   the drawer side says: below the cards at the left and right, in the column
   of spec 120, and beside them at the top and bottom, as tall as the cards.
@@ -229,14 +231,14 @@ the strip follows the docked screen, and a hidden panel keeps its strip.
   the windows beside it make room, and take it back when the drawer closes.
   Nothing of them is covered. At the top and bottom a drawer adds no depth,
   and they do not move.
-- R9 **At the left and right the drawers fill the strip** to its end, and
-  share it again as one opens or closes. A breakdown that is read whole
+- R9 **The drawers fill the strip** to its end, and share it again as one
+  opens or closes; Fill is not offered. At the top and bottom each is made
+  wider by the same, as Fill does. At the left and right a breakdown that is read whole
   (Development) is as tall as its content, or an equal part where that is
   less; the lists take the rest equally. With no list open the column ends
   with its content. A list's summary and its history are drawn where five
   lines of the list are left (ten while floating). Another drawer fits while
-  each would still have spec 120's height. Fill is not offered. At the top
-  and bottom Fill is spec 090's.
+  each would still have spec 120's height, or in a row its own width.
 - R10 **The panel stays where it is docked.** It cannot be dragged; the
   position it had while floating is kept and is where it goes when Dock is
   turned off.
@@ -301,8 +303,7 @@ the strip follows the docked screen, and a hidden panel keeps its strip.
   `ABN_FULLSCREENAPP` as spec 051 answers a full-screen app, and removes
   the AppBar on exit.
 - R20 The docked layout (R6–R9) is fynedesygn's: a glance panel that is told
-  the strip's length shares it among its column's drawers, and one told a
-  number of columns stands its cards in them. hayami does not lay drawers out itself.
+  the strip's length shares it among its drawers. hayami does not lay drawers out itself.
 
 ## Acceptance Criteria
 
@@ -330,9 +331,10 @@ the strip follows the docked screen, and a hidden panel keeps its strip.
       and reach the bottom of the work area, one or several; a maximized
       window's edge is the panel's edge with and without a drawer wider than
       the cards (R7–R9).
-- [ ] Real window, Plasma, top and bottom: the cards stand side by side, the
-      drawers open beyond them, and a maximized window starts or ends at the
-      panel and does not move as they open (R6–R8).
+- [ ] Real window, Plasma, top and bottom: the cards are as they are while
+      floating, the drawers beside them reach the end of the edge, and a
+      maximized window starts or ends at the panel and does not move as they
+      open (R6–R9).
 - [ ] Real window, Plasma: with a gap of 0 the strip meets the top panel;
       with a gap set, it starts that far lower (R3, screenshot).
 - [ ] Real window, Plasma: a full-screen video covers the docked panel, and
@@ -461,9 +463,9 @@ browser maximized. Geometry from KWin.
 | Right | none | 2320,46 240x508 | 0,46 2320x1394 |
 | Right | one, then three | 2199,46 361x1394 | 0,46 2199x1394 |
 | Right | closed again | 2320,46 240x508 | 0,46 2320x1394 |
-| Top | none | 0,46 1236x161 | 0,207 2560x1233 |
-| Bottom | none | 0,1279 1236x161 | 0,46 2560x1233 |
-| Bottom | two | 0,1279 1894x161 | 0,46 2560x1233 |
+| Top | none | 0,46 240x508 | 0,554 2560x886 |
+| Top | one, then three | 0,46 2560x508 | 0,554 2560x886 |
+| Top | closed again | 0,46 240x508 | 0,554 2560x886 |
 
 KWin names a layer surface after the program's file, not its app ID, so the
 room script looks for the running program's own name.

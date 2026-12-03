@@ -23,10 +23,9 @@ the edge, keeps the strip it stands in out of the area other windows are
 maximized into, and grows the window away from that corner. So a docked panel
 does not remember a position, tuck, or take a size from the person.
 
-Down the left or right edge its drawers open in a column below the cards and
-share the strip to its end. Along the top or bottom its cards stand side by
-side and the drawers open beyond them. Both hold whatever the drawer side and
-the arrangement say.
+Its drawers share the strip to its end, whatever the drawer side says: in a
+column below the cards down the left or right edge, and in a row beside them
+along the top or bottom, as a floating panel's do when filled.
 
 A window is made docked or floating and cannot change, so a change to Dock or
 to its gap starts the panel again (R4).
@@ -70,11 +69,10 @@ func (p *Panel) dockedDown() bool { return p.docked() && !p.dockedAlong() }
 
 /*
 measureDock takes up how long the strip is: the window's length and the room
-beyond it, which only the compositor knows. Down a side it is what the
-drawers share; along the top or bottom it says how many columns of cards
-leave room for a drawer. It is asked for when the panel is first shown and
-after each change of the drawers, by when the window has settled, so a panel
-moved to another screen is right again at the next of them.
+beyond it, which only the compositor knows. It is asked for when the panel is
+first shown and after each change of the drawers, by when the window has
+settled, so a panel moved to another screen is right again at the next of
+them.
 */
 func (p *Panel) measureDock() {
 	if !p.docked() || !p.kit.desk.Asks() {
@@ -102,13 +100,10 @@ const stripAsks = 20
 func (p *Panel) setStrip(r glance.Room) {
 	pn := p.win.Panel()
 	size := p.win.Window().Canvas().Size()
-	if p.dockedAlong() {
-		if length := size.Width + r.Right; length > 0 {
-			pn.SetColumns(pn.ColumnsIn(length))
-		}
-		return
-	}
 	length := size.Height + r.Below
+	if p.dockedAlong() {
+		length = size.Width + r.Right
+	}
 	// The compositor's lengths are whole units and the window's are not: a
 	// difference under two is the same strip.
 	if was := pn.Strip(); length <= 0 || (length > was-2 && length < was+2) {

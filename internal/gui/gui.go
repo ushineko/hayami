@@ -438,9 +438,6 @@ window resizes once. A section newly shown is woken so it polls at once.
 func (p *Panel) Apply(c config.Config) {
 	p.applyTheme(c)
 	arr := arrangement(c)
-	if p.dockedAlong() {
-		arr = glance.Grid
-	}
 	// Row is one line per reading in both shells (spec 049): the detail lines
 	// a stacked card draws under a reading go, and come back on leaving it.
 	// The rows change first, so the arrangement's one resize covers both.

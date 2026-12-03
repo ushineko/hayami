@@ -119,15 +119,27 @@ func TestADockedPanelsDrawersFillItsStrip(t *testing.T) {
 	assert.InDelta(t, closed, gui.WindowHeight(p), 1)
 }
 
-// Spec 121 R7. Along the top or bottom the cards stand side by side whatever
-// the arrangement says, once the compositor has said how long the edge is; it
-// is asked until it does, since the window may not be on the screen yet.
-func TestAPanelDockedAlongTheTopStandsItsCardsSideBySide(t *testing.T) {
+// Spec 121 R6, R9. Along the top or bottom the panel is the floating one with
+// its drawers filled: the cards as they were, the drawers beside them to the
+// end of the edge, and no taller for them.
+func TestADockedRowFillsItsEdge(t *testing.T) {
 	gui.SettleRoomAtOnce(t)
-	d := &compositor{right: 2000, answers: true}
+	d := &compositor{right: 1200, answers: true}
 	p, await := dockedPanel(t, config.DockTop, d, coolerDetails())
-	before := gui.PanelSize(p)
+	closed := gui.PanelSize(p)
 	gui.MeasureDock(p)
-	await("the columns", func() bool { return gui.PanelSize(p).Width > 1.5*before.Width })
-	assert.Less(t, gui.PanelSize(p).Height, before.Height)
+	await("the strip", func() bool { return gui.Strip(p) > 0 })
+	assert.Equal(t, closed, gui.PanelSize(p), "the strip alone changed the panel")
+	// Asked again with a drawer out, this compositor would say it wrong.
+	d.mu.Lock()
+	d.answers = false
+	d.mu.Unlock()
+
+	for n := 1; n <= 2; n++ {
+		gui.ShiftTapSection(p, "cooler")
+		await("a drawer", func() bool { return len(gui.OpenDrawers(p)) == n })
+		assert.InDelta(t, gui.Strip(p), gui.PanelSize(p).Width, 1)
+		assert.InDelta(t, closed.Height, gui.PanelSize(p).Height, 1)
+	}
+	assert.False(t, gui.FillOffered(p))
 }

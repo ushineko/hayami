@@ -673,7 +673,7 @@ func (p *Panel) placeDrawer(d *drawer, open func()) {
 		// A column's width is held to the room beside it, so the room is
 		// asked for a column whose side is named too.
 		r, asked := desktop.Room{}, false
-		if auto || vertical {
+		if auto || vertical || p.docked() {
 			r, asked = desk.Room(ctx)
 		}
 		side := make(chan glance.Side, 1)
