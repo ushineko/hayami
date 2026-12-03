@@ -3,26 +3,30 @@ package gui
 import (
 	"context"
 	"fmt"
-	"math"
 	"os"
 	"strings"
 	"time"
 
 	"fyne.io/fyne/v2"
 
+	"github.com/ushineko/fynedesygn/glance"
+
 	"github.com/ushineko/hayami/internal/config"
 	"github.com/ushineko/hayami/internal/desktop"
 )
 
 /*
-The panel docked to a side of the screen (spec 121).
+The panel docked to an edge of the screen (spec 121).
 
-Docked, the window is a layer surface: the compositor puts it in the top
-corner of the edge, keeps the strip the cards stand in out of the area other
-windows are maximized into, and grows the window away from the edge. So a
-docked panel does not remember a position, tuck, or take a size from the
-person, and its drawers open in a column below the cards whatever the drawer
-side says.
+Docked, the window is a layer surface: the compositor puts it in a corner of
+the edge, keeps the strip it stands in out of the area other windows are
+maximized into, and grows the window away from that corner. So a docked panel
+does not remember a position, tuck, or take a size from the person.
+
+Down the left or right edge its drawers open in a column below the cards and
+share the strip to its end. Along the top or bottom its cards stand side by
+side and the drawers open beyond them. Both hold whatever the drawer side and
+the arrangement say.
 
 A window is made docked or floating and cannot change, so a change to Dock or
 to its gap starts the panel again (R4).
@@ -56,15 +60,89 @@ func dockable(c config.Config) string {
 // docked reports whether the panel's window was made docked.
 func (p *Panel) docked() bool { return p.opts.Dock != "" }
 
-// requestDock asks for the window, not yet shown, to be docked, with a strip
-// as wide as the cards are now.
-func (p *Panel) requestDock(c config.Config) error {
-	scale := p.app.Settings().Scale()
-	if scale <= 0 {
-		scale = 1
+// dockedAlong reports whether the panel is docked along the top or bottom.
+func (p *Panel) dockedAlong() bool {
+	return p.opts.Dock == config.DockTop || p.opts.Dock == config.DockBottom
+}
+
+// dockedDown reports whether the panel is docked down the left or right.
+func (p *Panel) dockedDown() bool { return p.docked() && !p.dockedAlong() }
+
+/*
+measureDock takes up how long the strip is: the window's length and the room
+beyond it, which only the compositor knows. Down a side it is what the
+drawers share; along the top or bottom it says how many columns of cards
+leave room for a drawer. It is asked for when the panel is first shown and
+after each change of the drawers, by when the window has settled, so a panel
+moved to another screen is right again at the next of them.
+*/
+func (p *Panel) measureDock() {
+	if !p.docked() || !p.kit.desk.Asks() {
+		return
 	}
-	zone := int(math.Ceil(float64(p.win.Panel().CardsSize().Width * scale)))
-	return desktop.Dock(p.opts.Dock, zone, c.DockGapOrDefault(), c.DockScreen)
+	desk, settle := p.kit.desk, roomSettles
+	go func() {
+		// At the start the window may not be on the screen yet, and the
+		// compositor has nothing to say of it: it is asked again.
+		for range stripAsks {
+			time.Sleep(settle)
+			if r, ok := desk.Room(context.Background()); ok {
+				p.do(func() { p.setStrip(glance.Room(r)) })
+				return
+			}
+		}
+	}()
+}
+
+// stripAsks is how many times the compositor is asked for the strip before
+// the panel does without: some seconds' worth, with each question's wait.
+const stripAsks = 20
+
+// setStrip gives the panel its strip, from the room around the window.
+func (p *Panel) setStrip(r glance.Room) {
+	pn := p.win.Panel()
+	size := p.win.Window().Canvas().Size()
+	if p.dockedAlong() {
+		if length := size.Width + r.Right; length > 0 {
+			pn.SetColumns(pn.ColumnsIn(length))
+		}
+		return
+	}
+	length := size.Height + r.Below
+	// The compositor's lengths are whole units and the window's are not: a
+	// difference under two is the same strip.
+	if was := pn.Strip(); length <= 0 || (length > was-2 && length < was+2) {
+		return
+	}
+	pn.SetStrip(length)
+	p.renderOpen()
+}
+
+/*
+shareStrip says how a drawer shares the strip: a list grows into what there
+is, and a breakdown made of parts, which is read whole, is as tall as it is.
+It is called as a drawer's shape changes, and draws the others at what that
+leaves them.
+*/
+func (p *Panel) shareStrip(d *drawer, whole bool) {
+	if !p.dockedDown() {
+		return
+	}
+	ems := float32(glance.DrawerHeightInEms)
+	if whole {
+		ems = d.dr.ContentHeightInEms()
+	}
+	d.dr.SetShare(!whole, ems)
+	for _, o := range p.openDrawers() {
+		if o != d {
+			p.renderOne(o)
+		}
+	}
+}
+
+// requestDock asks for the window, not yet shown, to be docked.
+func (p *Panel) requestDock(c config.Config) error {
+	return desktop.Dock(p.opts.Dock, c.DockGapOrDefault(), c.DockScreen)
 }
 
 // followDock starts the panel again when the settings ask for another window

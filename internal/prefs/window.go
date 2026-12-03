@@ -139,13 +139,15 @@ func (w *Window) buildWindow(s *shell.Shell) fyne.CanvasObject {
 	return container.NewVBox(items...)
 }
 
-// dock is the panel docked to a side of the screen, and the gap above it
+// dock is the panel docked to an edge of the screen, and the gap it keeps
 // (spec 121 R1, R3). It is offered only where the desktop can do it.
 func (w *Window) dock(c config.Config) []fyne.CanvasObject {
 	labels := map[string]string{
-		config.DockOff:   "Off",
-		config.DockLeft:  "Left edge",
-		config.DockRight: "Right edge",
+		config.DockOff:    "Off",
+		config.DockLeft:   "Left edge",
+		config.DockRight:  "Right edge",
+		config.DockTop:    "Top edge",
+		config.DockBottom: "Bottom edge",
 	}
 	var names []string
 	for _, d := range config.Docks() {
@@ -178,10 +180,13 @@ func (w *Window) dock(c config.Config) []fyne.CanvasObject {
 	return []fyne.CanvasObject{
 		widget.NewSeparator(),
 		container.NewBorder(nil, nil, widget.NewLabel("Dock"), nil, edge),
-		widgets.DimWrapped("Keeps a strip down one side of the panel's screen for the panel. Maximized " +
-			"windows fit beside it, and the details open below the cards, over them."),
-		container.NewBorder(nil, nil, widget.NewLabel("Gap above"), value, gap),
-		widgets.DimWrapped("For a top panel that draws lower than the room it takes. " +
+		widgets.DimWrapped("Keeps a strip along one edge of the panel's screen for the panel, as deep as " +
+			"the panel is. Maximized windows fit beside it and make room as details open. Down a side " +
+			"the details fill the strip below the cards; along the top or bottom the cards stand side " +
+			"by side with the details after them."),
+		container.NewBorder(nil, nil, widget.NewLabel("Gap"), value, gap),
+		widgets.DimWrapped("The space kept from the desktop's own panel above, or below at the bottom " +
+			"edge, for one that draws past the room it takes. " +
 			"Changing either of these restarts the panel."),
 	}
 }

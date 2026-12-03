@@ -12,10 +12,14 @@ import (
 	"github.com/ushineko/hayami/internal/gui"
 )
 
-// Spec 121 R7. Docked, the drawers go below the cards whatever the drawer
-// side says, and the setting is left for when the panel floats.
-func TestADockedPanelsDrawersGoBelowWhateverTheSideSays(t *testing.T) {
-	for dock, want := range map[string]glance.Side{"": glance.Left, config.DockRight: glance.Below} {
+// Spec 121 R7. Docked, the drawers go along the edge, below the cards at a
+// side and beside them at the top and bottom, whatever the drawer side says,
+// and the setting is left for when the panel floats.
+func TestADockedPanelsDrawersGoAlongItsEdge(t *testing.T) {
+	for dock, want := range map[string]glance.Side{
+		"": glance.Left, config.DockLeft: glance.Below, config.DockRight: glance.Below,
+		config.DockTop: glance.Right, config.DockBottom: glance.Right,
+	} {
 		p := gui.New(test.NewTempApp(t), gui.Options{Title: "hayami", Dock: dock})
 		c := config.Default()
 		c.DrawerSide = config.DrawerLeft
@@ -79,4 +83,51 @@ func TestAChangeToDockStartsThePanelAgain(t *testing.T) {
 func TestThePanelStartsAgainWithThePreferencesOpen(t *testing.T) {
 	assert.Equal(t, []string{"hayami", "--settings", "x.yaml", "--preferences=window"},
 		gui.AgainArgs([]string{"hayami", "--preferences=about", "--settings", "x.yaml", "--preferences"}))
+}
+
+// Spec 121 R7, R9. Down a side the drawers fill the strip to its end, share
+// it as another opens, and never offer Fill; closed, the window is the cards.
+func TestADockedPanelsDrawersFillItsStrip(t *testing.T) {
+	gui.SettleRoomAtOnce(t)
+	d := &compositor{below: 1200, answers: true}
+	p, await := dockedPanel(t, config.DockRight, d, coolerDetails())
+	closed := gui.WindowHeight(p)
+	gui.MeasureDock(p)
+	await("the strip", func() bool { return gui.Strip(p) > 0 })
+	assert.InDelta(t, closed+1200, gui.Strip(p), 1)
+	// The room is what it was before the drawers: asked again, this
+	// compositor would say it wrong.
+	d.mu.Lock()
+	d.answers = false
+	d.mu.Unlock()
+
+	gui.ShiftTapSection(p, "cooler")
+	await("a drawer", func() bool { return len(gui.OpenDrawers(p)) == 1 })
+	assert.InDelta(t, gui.Strip(p), gui.WindowHeight(p), 1)
+	alone := gui.DrawerHeights(p)[0]
+
+	gui.ShiftTapSection(p, "cooler")
+	await("a second", func() bool { return len(gui.OpenDrawers(p)) == 2 })
+	assert.InDelta(t, gui.Strip(p), gui.WindowHeight(p), 1)
+	heights := gui.DrawerHeights(p)
+	assert.InDelta(t, heights[0], heights[1], 1)
+	assert.Less(t, heights[0], alone)
+	assert.False(t, gui.FillOffered(p))
+
+	gui.Tap(p, "cooler", "", -1)
+	await("all closed", func() bool { return len(gui.OpenDrawers(p)) == 0 })
+	assert.InDelta(t, closed, gui.WindowHeight(p), 1)
+}
+
+// Spec 121 R7. Along the top or bottom the cards stand side by side whatever
+// the arrangement says, once the compositor has said how long the edge is; it
+// is asked until it does, since the window may not be on the screen yet.
+func TestAPanelDockedAlongTheTopStandsItsCardsSideBySide(t *testing.T) {
+	gui.SettleRoomAtOnce(t)
+	d := &compositor{right: 2000, answers: true}
+	p, await := dockedPanel(t, config.DockTop, d, coolerDetails())
+	before := gui.PanelSize(p)
+	gui.MeasureDock(p)
+	await("the columns", func() bool { return gui.PanelSize(p).Width > 1.5*before.Width })
+	assert.Less(t, gui.PanelSize(p).Height, before.Height)
 }

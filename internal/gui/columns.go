@@ -138,16 +138,18 @@ where the window reads only the column's own) the width is the want.
 */
 func (p *Panel) sizeInColumn(d *drawer, src panel.Detailer, id string, room float32, known bool, around glance.Room) {
 	pn := p.win.Panel()
-	limit := float32(glance.DrawerHeightInEms)
-	switch {
-	case !d.dr.Open() && known:
-		limit = room
-	case d.dr.Open() && d.dr == pn.Outermost() && known:
-		limit = d.dr.HeightInEms() + room
-	case d.dr.Open():
-		limit = d.dr.HeightInEms()
+	if !p.dockedDown() { // docked, its height is its part of the strip
+		limit := float32(glance.DrawerHeightInEms)
+		switch {
+		case !d.dr.Open() && known:
+			limit = room
+		case d.dr.Open() && d.dr == pn.Outermost() && known:
+			limit = d.dr.HeightInEms() + room
+		case d.dr.Open():
+			limit = d.dr.HeightInEms()
+		}
+		d.dr.SetHeightInEms(min(glance.DrawerHeightInEms, limit))
 	}
-	d.dr.SetHeightInEms(min(glance.DrawerHeightInEms, limit))
 
 	want := p.wantEms(d, src, id)
 	if around.Right > 0 {

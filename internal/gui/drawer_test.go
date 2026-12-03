@@ -708,12 +708,26 @@ func (d *compositor) asked() (rooms int, held []bool) {
 // deskPanel is drawerPanel over a compositor of the test's.
 func deskPanel(t *testing.T, d *compositor, sources ...panel.Source) (p *gui.Panel, await func(what string, cond func() bool)) {
 	t.Helper()
+	return dockedPanel(t, "", d, sources...)
+}
+
+// dockedPanel is deskPanel docked to an edge, or floating for none.
+func dockedPanel(t *testing.T, dock string, d *compositor, sources ...panel.Source) (p *gui.Panel, await func(what string, cond func() bool)) {
+	t.Helper()
 	a := test.NewTempApp(t)
 	sources = append(sources, tall())
-	p = gui.New(a, gui.Options{Sources: sources, Title: "hayami", Desk: d})
+	p = gui.New(a, gui.Options{Sources: sources, Title: "hayami", Desk: d, Dock: dock})
 	drain := gui.QueueDraws(p)
 	for _, s := range sources {
 		p.Draw(s.Key(), s.Section(), true)
+	}
+	if dock != "" {
+		c := config.Default()
+		c.Sections = nil
+		for _, s := range sources {
+			c.Sections = append(c.Sections, s.Key())
+		}
+		p.Apply(c)
 	}
 	t.Cleanup(func() {
 		gui.CloseDrawer(p)

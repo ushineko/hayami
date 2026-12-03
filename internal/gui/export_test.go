@@ -816,3 +816,19 @@ func OnRestart(p *Panel, made config.Config, restart func(screen string)) {
 
 // AgainArgs is the command line the panel starts itself again with.
 func AgainArgs(args []string) []string { return againArgs(args) }
+
+// DrawerHeights are the open drawers' heights as drawn, in the order they
+// opened, Strip the strip they share, and WindowHeight the window's.
+func DrawerHeights(p *Panel) []float32 {
+	var out []float32
+	for _, d := range p.openDrawers() {
+		out = append(out, d.dr.Available().Height)
+	}
+	return out
+}
+func Strip(p *Panel) float32        { return p.win.Panel().Strip() }
+func WindowHeight(p *Panel) float32 { return p.win.Window().Canvas().Size().Height }
+
+// MeasureDock asks the compositor for the strip, as a docked panel does when
+// it starts.
+func MeasureDock(p *Panel) { p.measureDock() }

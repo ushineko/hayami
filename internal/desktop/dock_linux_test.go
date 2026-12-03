@@ -106,8 +106,8 @@ func TestAMalformedAnswerFromTheCompositorIsAnError(t *testing.T) {
 func TestTheDockRequestIsSetAndTakenOutAgain(t *testing.T) {
 	t.Setenv(layerShellEnv, "")
 	t.Setenv("FYNE_PLATFORM", "")
-	require.NoError(t, Dock("right", 240, 8, "DP-2"))
-	assert.Equal(t, "right:240:8:DP-2", os.Getenv(layerShellEnv))
+	require.NoError(t, Dock("right", 8, "DP-2"))
+	assert.Equal(t, "right:auto:8:DP-2", os.Getenv(layerShellEnv))
 	assert.Equal(t, "wayland", os.Getenv("FYNE_PLATFORM"))
 	assert.Equal(t, []string{"A=1", "B=2"}, Undocked([]string{"A=1", layerShellEnv + "=right:1:0:", "B=2"}))
 }

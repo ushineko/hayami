@@ -247,6 +247,11 @@ const (
 // (spec 098).
 const SummaryKeepsLines = view.SummaryKeepsLines
 
+// DockedKeepsLines is SummaryKeepsLines for a panel docked down a side (spec
+// 121): its drawers share one strip, and the history is worth more there than
+// the second half of a list.
+const DockedKeepsLines = 5
+
 // buildDrawer makes the first drawer's pieces and points the panel's clicks
 // at the drawers. More are made as Shift-clicks ask for them.
 func (p *Panel) buildDrawer(a fyne.App, o Options) {
@@ -834,8 +839,12 @@ func (p *Panel) applyDrawer(c config.Config) {
 		}
 	}
 	dr := p.win.Panel().Drawer()
+	// A docked panel's drawers go along its strip (spec 121 R7).
+	if p.dockedAlong() {
+		dr.SetSide(glance.Right)
+		return
+	}
 	if p.docked() {
-		// A docked panel's drawers go down its strip (spec 121 R7).
 		dr.SetSide(glance.Below)
 		return
 	}
@@ -935,6 +944,7 @@ func (p *Panel) renderOne(d *drawer) {
 			pieces = append(pieces, r)
 		}
 		dr.SetContent(pieces...)
+		p.shareStrip(d, false)
 	}
 	for i, m := range detail.Meters[:meters] {
 		setMeter(d.meters[i], m)
@@ -1058,7 +1068,11 @@ func (p *Panel) setSummary(d *drawer, detail view.Detail, above []glance.Piece) 
 		return pieces
 	}
 	pieces := show(true)
-	if len(pieces) > 0 && d.dr.Fit(d.rows[0], append(slices.Clone(above), pieces...)...) < SummaryKeepsLines {
+	keeps := SummaryKeepsLines
+	if p.dockedDown() {
+		keeps = DockedKeepsLines
+	}
+	if len(pieces) > 0 && d.dr.Fit(d.rows[0], append(slices.Clone(above), pieces...)...) < keeps {
 		pieces = show(false)
 	}
 	return pieces
@@ -1172,7 +1186,8 @@ func (p *Panel) renderParts(d *drawer, detail view.Detail) {
 		shape += fmt.Sprintf("%d/%d/%d/%t/%t/%t/%s;", len(part.Meters), len(part.Lines), len(tailLines(part)), len(part.Trails) > 0, len(part.Columns) > 0,
 			part.Days != nil, wideShape(part.Lines))
 	}
-	if shape != d.partsShape {
+	reshaped := shape != d.partsShape
+	if reshaped {
 		// A rebuild starts the content again at the top. A live breakdown
 		// changes shape whenever a row comes or goes, so without putting the
 		// offset back the drawer could not be scrolled at all: each reading
@@ -1277,6 +1292,11 @@ func (p *Panel) renderParts(d *drawer, detail view.Detail) {
 		for j, text := range tailLines(part) {
 			built.notes[j].SetLabel(text)
 		}
+	}
+	if reshaped {
+		// A part that fills the drawer wants what there is; without one the
+		// whole is as tall as it is.
+		p.shareStrip(d, !slices.ContainsFunc(detail.Parts, func(part view.Detail) bool { return part.Fit }))
 	}
 	for i, part := range detail.Parts {
 		if part.Fit {

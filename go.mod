@@ -17,7 +17,7 @@ require (
 	github.com/spf13/cobra v1.10.2
 	github.com/srwiley/rasterx v0.0.0-20220730225603-2ab79fcdd4ef
 	github.com/stretchr/testify v1.12.1
-	github.com/ushineko/fynedesygn v0.1.128-0.20261202223448-93a27ce640a8
+	github.com/ushineko/fynedesygn v0.1.128-0.20261203030632-610d7b0ea7c7
 	github.com/ushineko/fynstall v0.2.6
 	github.com/ushineko/sanshoku v0.6.0
 	gitlab.com/gitlab-org/api/client-go v1.46.0
@@ -104,4 +104,4 @@ replace fyne.io/fyne/v2 => github.com/ushineko/fyne/v2 v2.9.0-ushineko.6
 // GLFW cannot make a layer surface, which is what docks the panel on Wayland
 // (spec 121). The fork makes the first window one when the panel asks for it
 // through the environment, and is otherwise the version it starts from.
-replace github.com/go-gl/glfw/v3.4/glfw => github.com/ushineko/glfw/v3.4/glfw v0.1.0-pre.2.0.20261202085306-7f6182dd5640
+replace github.com/go-gl/glfw/v3.4/glfw => github.com/ushineko/glfw/v3.4/glfw v0.1.0-pre.2.0.20261203030628-75c4a5eac2db

@@ -219,18 +219,21 @@ const (
 	DockOff   = "off"
 	DockLeft  = "left"
 	DockRight = "right"
+	// DockTop and DockBottom stand the cards side by side along the edge.
+	DockTop    = "top"
+	DockBottom = "bottom"
 )
 
 // MaxDockGap is the largest gap the preferences offer.
 const MaxDockGap = 40
 
 // Docks are the choices of Dock in the order a chooser lists them.
-func Docks() []string { return []string{DockOff, DockLeft, DockRight} }
+func Docks() []string { return []string{DockOff, DockLeft, DockRight, DockTop, DockBottom} }
 
 // DockOrOff is Dock with the unset and the unknown resolved: off.
 func (c Config) DockOrOff() string {
 	switch c.Dock {
-	case DockLeft, DockRight:
+	case DockLeft, DockRight, DockTop, DockBottom:
 		return c.Dock
 	}
 	return DockOff

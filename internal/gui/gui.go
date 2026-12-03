@@ -66,7 +66,7 @@ type Options struct {
 	// on the page it names. Empty means the window is not opened.
 	Preferences string
 
-	// Dock is the edge the window is docked to, "left" or "right" (spec
+	// Dock is the edge the window is docked to, one of config.Docks (spec
 	// 121). Empty is a panel that floats.
 	Dock string
 
@@ -438,6 +438,9 @@ window resizes once. A section newly shown is woken so it polls at once.
 func (p *Panel) Apply(c config.Config) {
 	p.applyTheme(c)
 	arr := arrangement(c)
+	if p.dockedAlong() {
+		arr = glance.Grid
+	}
 	// Row is one line per reading in both shells (spec 049): the detail lines
 	// a stacked card draws under a reading go, and come back on leaving it.
 	// The rows change first, so the arrangement's one resize covers both.
@@ -1515,6 +1518,7 @@ func Start(o Options) error {
 			open(o.Preferences)
 		}
 	}
+	p.measureDock()
 	p.Poll(ctx)
 
 	p.win.ShowAndRun()

@@ -458,7 +458,7 @@ func TestDockIsOfferedOnlyWhereTheDesktopCan(t *testing.T) {
 			continue
 		}
 		require.NotNil(t, dock, "Dock is not offered")
-		assert.Equal(t, []string{"Off", "Left edge", "Right edge"}, dock.Options)
+		assert.Equal(t, []string{"Off", "Left edge", "Right edge", "Top edge", "Bottom edge"}, dock.Options)
 		assert.Equal(t, "Off", dock.Selected)
 		dock.SetSelected("Right edge")
 		assert.Equal(t, config.DockRight, s.Config().Dock)

@@ -7,7 +7,7 @@ import (
 )
 
 // layerShellEnv is the variable the GLFW fork (github.com/ushineko/glfw)
-// reads when the first window is made: EDGE:ZONE:TOP:SCREEN. With it the
+// reads when the first window is made: EDGE:ZONE:GAP:SCREEN. With it the
 // window is a layer surface docked to that edge; without it GLFW is as it was.
 const layerShellEnv = "GLFW_WAYLAND_LAYER_SHELL"
 
@@ -17,14 +17,15 @@ const layerShellEnv = "GLFW_WAYLAND_LAYER_SHELL"
 var CanDock = canDock
 
 /*
-Dock asks for the next window made to be docked: to the left or right edge,
-reserving a strip zone wide, gap below the top of the work area, on the named
-screen, or on the compositor's choice when screen is empty. It is called
-before the panel's window is shown, and no other window may be shown first.
+Dock asks for the next window made to be docked to an edge, gap from the top
+of the work area (from its bottom, at the bottom edge), on the named screen,
+or on the compositor's choice when screen is empty. The strip it reserves is
+as deep as the window, and follows it. It is called before the panel's window
+is shown, and no other window may be shown first.
 */
-func Dock(edge string, zone, gap int, screen string) error {
+func Dock(edge string, gap int, screen string) error {
 	// The fields are separated by colons, and a screen's name is the last.
-	if err := os.Setenv(layerShellEnv, fmt.Sprintf("%s:%d:%d:%s", edge, zone, gap, screen)); err != nil {
+	if err := os.Setenv(layerShellEnv, fmt.Sprintf("%s:auto:%d:%s", edge, gap, screen)); err != nil {
 		return fmt.Errorf("asking for a docked window: %w", err)
 	}
 	// Only a native Wayland window can be a layer surface.
