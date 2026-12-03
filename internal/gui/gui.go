@@ -1503,6 +1503,7 @@ func Start(o Options) error {
 	again := false
 	if o.Store != nil {
 		p.docking = dockingOf(o.Store.Config())
+		p.dockWindow(o.Store.Config())
 		p.restart = func(screen string) {
 			if screen != "" {
 				c := o.Store.Config()

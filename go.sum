@@ -138,8 +138,8 @@ github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWD
 github.com/stretchr/testify v1.12.1/go.mod h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg=
 github.com/ushineko/fyne/v2 v2.9.0-ushineko.7 h1:Wl5xMYp8eyaR/hJVMvjUOSal/KxWYu0F6V6/V5zq+Q8=
 github.com/ushineko/fyne/v2 v2.9.0-ushineko.7/go.mod h1:Ln8ZvAooHIm6MoaljafK9fbFPpJoZLD+H41U8pW6VMY=
-github.com/ushineko/fynedesygn v0.1.128 h1:LlQG5YYeSAPKatrGPWYhiLKgxQ12j9AD+cegDeZTFPQ=
-github.com/ushineko/fynedesygn v0.1.128/go.mod h1:R/zmlvr3AsetXgdLAeovW2NY5QMkeQt0h5MlR+DH78U=
+github.com/ushineko/fynedesygn v0.1.129 h1:8J6fZMaOswykGVnXxB6xL1Eno0TSuwKbby1u0dczL7s=
+github.com/ushineko/fynedesygn v0.1.129/go.mod h1:R/zmlvr3AsetXgdLAeovW2NY5QMkeQt0h5MlR+DH78U=
 github.com/ushineko/fynstall v0.2.6 h1:O29/X28KRxjLAO16Cuas5DmnT4RPxvlWEwO9S5Ao9QQ=
 github.com/ushineko/fynstall v0.2.6/go.mod h1:lQHMv843H2LvrE+3jlEgPAgjj5kKKKxkWNY6s7S3Ul8=
 github.com/ushineko/glfw/v3.4/glfw v0.1.0-ushineko.1 h1:uY49oY5FcAPfxmbc7IFjh62btZJfkax8q2T4BbK2c9Q=

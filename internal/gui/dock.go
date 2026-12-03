@@ -18,17 +18,19 @@ import (
 /*
 The panel docked to an edge of the screen (spec 121).
 
-Docked, the window is a layer surface: the compositor puts it in a corner of
-the edge, keeps the strip it stands in out of the area other windows are
-maximized into, and grows the window away from that corner. So a docked panel
-does not remember a position, tuck, or take a size from the person.
+Docked, the window is a layer surface on Plasma and an AppBar on Windows: the
+system keeps the strip it stands in out of the area other windows are
+maximized into, and the window stands in a corner of the edge and grows away
+from it. So a docked panel does not remember a position, tuck, or take a size
+from the person.
 
 Its drawers share the strip to its end, whatever the drawer side says: in a
 column below the cards down the left or right edge, and in a row beside them
 along the top or bottom, as a floating panel's do when filled.
 
-A window is made docked or floating and cannot change, so a change to Dock or
-to its gap starts the panel again (R4).
+On Plasma a window is made docked or floating and cannot change, so a change to
+Dock or to its gap starts the panel again, and on Windows too, so the two are
+alike (R4).
 */
 
 // docking is the part of the settings that only a new window takes up.
@@ -69,7 +71,8 @@ func (p *Panel) dockedDown() bool { return p.docked() && !p.dockedAlong() }
 
 /*
 measureDock takes up how long the strip is: the window's length and the room
-beyond it, which only the compositor knows. It is asked for when the panel is
+beyond it, which on Plasma only the compositor knows; on Windows the design
+system says (dockWindow). It is asked for when the panel is
 first shown and after each change of the drawers, by when the window has
 settled, so a panel moved to another screen is right again at the next of
 them.
@@ -143,11 +146,37 @@ func requestDock(c config.Config) string {
 	if edge == "" {
 		return ""
 	}
+	if glance.CanDock() {
+		return edge // the window docks itself, once there is one: dockWindow
+	}
 	if err := desktop.Dock(edge, c.DockGapOrDefault(), c.DockScreen); err != nil {
 		fmt.Fprintln(os.Stderr, "hayami: the panel floats:", err)
 		return ""
 	}
 	return edge
+}
+
+// edges are the settings' edges as the design system names them.
+var edges = map[string]glance.Edge{
+	config.DockLeft:   glance.EdgeLeft,
+	config.DockRight:  glance.EdgeRight,
+	config.DockTop:    glance.EdgeTop,
+	config.DockBottom: glance.EdgeBottom,
+}
+
+// dockWindow docks the panel's window, made and not yet shown, where the
+// window does it itself (Windows). The strip's length reaches the panel from
+// there, and the open drawers are drawn at their new sizes.
+func (p *Panel) dockWindow(c config.Config) {
+	if !p.docked() || !glance.CanDock() {
+		return
+	}
+	p.win.Dock(glance.Docking{
+		Edge:    edges[p.opts.Dock],
+		Gap:     float32(c.DockGapOrDefault()),
+		Screen:  c.DockScreen,
+		OnStrip: func(float32) { p.renderOpen() },
+	})
 }
 
 // followDock starts the panel again when the settings ask for another window
@@ -163,6 +192,10 @@ func (p *Panel) followDock(c config.Config) {
 	// one keeps the screen it has.
 	if p.docked() || want.edge == config.DockOff {
 		p.restart("")
+		return
+	}
+	if glance.CanDock() {
+		p.restart(p.win.ScreenName())
 		return
 	}
 	desk := p.kit.desk
