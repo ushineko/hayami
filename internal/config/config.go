@@ -104,7 +104,7 @@ type Config struct {
 	DrawerSide string `json:"drawerSide,omitempty"`
 
 	// Dock is the side of the screen the panel is docked to (spec 121):
-	// "left", "right", or "off" for a panel that floats. Empty is off, which
+	// "left", "right", "top", "bottom", or "off" for a panel that floats. Empty is off, which
 	// is what a settings file written before this field existed carries, and
 	// so is a value an older build does not know.
 	Dock string `json:"dock,omitempty"`
@@ -113,9 +113,9 @@ type Config struct {
 	// starts, for a desktop whose top panel draws below what it reserves.
 	DockGap int `json:"dockGap,omitempty"`
 
-	// DockScreen is the screen it is docked on, by its connector's name: the
-	// one the panel was on when Dock was turned on. Empty is the
-	// compositor's choice.
+	// DockScreen is the screen it is docked on: the one the panel was on when
+	// Dock was turned on, by its connector's name on Plasma and its device's
+	// path on Windows. Empty is the system's choice.
 	DockScreen string `json:"dockScreen,omitempty"`
 
 	// OpenDetails are the details whose drawers are out, in the order they

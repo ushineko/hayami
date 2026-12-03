@@ -814,6 +814,9 @@ func OnRestart(p *Panel, made config.Config, restart func(screen string)) {
 	p.docking, p.restart = dockingOf(made), restart
 }
 
+// EdgeOf is the edge a Dock setting is.
+func EdgeOf(dock string) (glance.Edge, bool) { e, ok := edges[dock]; return e, ok }
+
 // AgainArgs is the command line the panel starts itself again with.
 func AgainArgs(args []string) []string { return againArgs(args) }
 

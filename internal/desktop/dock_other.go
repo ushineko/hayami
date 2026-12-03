@@ -1,8 +1,7 @@
-//go:build !linux
+//go:build !linux && !windows
 
 package desktop
 
 // canDock is false: the panel docks through a Wayland compositor's layer
-// shell, and the AppBar that does it on Windows is not built yet (spec 121
-// R19).
+// shell, or on Windows as an AppBar (spec 121).
 func canDock() bool { return false }

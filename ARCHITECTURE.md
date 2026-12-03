@@ -69,8 +69,10 @@ Preferences, Opacity and Quit. It reads the settings file and follows it as
 it changes. On KDE Plasma it also loads small KWin scripts while it runs, and
 writes a KWin rule when asked (`hayami window install`), because only the
 compositor can remove a titlebar or place the drawer. Docked to an edge there,
-its window is a layer surface, which the compositor keeps room for. A change to
-that setting makes the panel replace its own process, under the same process ID.
+its window is a layer surface, which the compositor keeps room for, and on
+Windows it is an AppBar, which the shell does. A change to that setting makes the
+panel start itself again: on Linux it replaces its own process, under the same
+process ID, and on Windows it starts the next one as it ends.
 
 ### The terminal panel
 

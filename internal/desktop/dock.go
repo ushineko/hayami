@@ -31,7 +31,10 @@ var CanDock = canDock
 Dock asks for the next window made to be docked to an edge, gap from the top
 of the work area (from its bottom, at the bottom edge), on the named screen,
 or on the compositor's choice when screen is empty. The strip it reserves is
-as deep as the window, and follows it. It is called before any window is made,
+as deep as the window, and follows it. Windows is not asked this way: there
+the design system docks a window that is already made.
+
+It is called before any window is made,
 since the toolkit chooses its platform at the first, and the panel's is the
 first shown.
 */

@@ -124,7 +124,7 @@ its side, and Fill makes them taller until the panel reaches the top or
 bottom of the screen. The cards stay where they are on the screen. Plasma
 and Windows only.
 
-**Docked to an edge.** On KDE Plasma the panel can hold an edge of the screen,
+**Docked to an edge.** On KDE Plasma and Windows the panel can hold an edge of the screen,
 as a taskbar does. Choose **Dock** on the Window page of Preferences: the left,
 right, top or bottom edge of the screen the panel is on. Maximized windows on
 that screen fit beside it, and make room as it grows; a full-screen window
@@ -140,13 +140,14 @@ Windows you have put in a KWin tile keep their share of the room that is left,
 so a tile that left space for a floating panel leaves it again below a docked
 one. Maximize the window, or change the tile.
 
-KWin knows a docked panel by the window class `hayami`, and the floating one
+On Plasma, KWin knows a docked panel by the window class `hayami`, and the floating one
 and Preferences by `io.ushineko.hayami`. A window rule, or a blur effect that
 goes by class, needs both.
 
-Dock needs a Wayland session whose compositor has layer-shell version 5, which
-Plasma 6.8 has and GNOME does not. Where it is missing the setting is not shown.
-It is not there on Windows or macOS yet.
+On Linux, Dock needs a Wayland session whose compositor has layer-shell version 5,
+which Plasma 6.8 has and GNOME does not. Where it is missing the setting is not
+shown. It is not there on macOS. On Windows the panel still hides for a
+full-screen app while docked, and its strip is kept, so no window moves.
 
 The Memory drawer sums up the machine over its list: the memory used of the
 total, with a bar, what is available, the cache (buff/cache on Linux, the
@@ -888,6 +889,13 @@ MIT. See
 [LICENSE](https://github.com/ushineko/hayami/blob/main/LICENSE).
 
 ## Changelog
+
+### Unreleased
+
+- **Added**: the panel docks to an edge of the screen on Windows too, with the
+  same Dock and Gap on the Window page of Preferences. Maximized windows fit
+  beside it and make room as it grows, its details fill the edge, and it hides
+  for a full-screen app without giving up its strip (spec 121, #436).
 
 ### 0.25.0 (2026-12-02)
 

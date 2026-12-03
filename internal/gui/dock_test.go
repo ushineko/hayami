@@ -72,11 +72,26 @@ func TestAChangeToDockStartsThePanelAgain(t *testing.T) {
 			}
 			assert.Eventually(t, func() bool { drain(); return len(screens) > 0 }, 5*time.Second, 5*time.Millisecond)
 			want := ""
-			if s.namesAScreen {
+			// Where the window docks itself it names its own screen, and a
+			// test's window is on none.
+			if s.namesAScreen && !glance.CanDock() {
 				want = "DP-2"
 			}
 			assert.Equal(t, []string{want}, screens, "once, and on the screen it was on")
 		})
+	}
+}
+
+// Spec 121 R19. Every edge the settings offer is one the window can dock to.
+func TestEveryDockIsAnEdgeOfTheScreen(t *testing.T) {
+	seen := map[glance.Edge]string{}
+	for _, dock := range config.Docks() {
+		edge, ok := gui.EdgeOf(dock)
+		assert.Equal(t, dock != config.DockOff, ok, dock)
+		if ok {
+			assert.Empty(t, seen[edge], "%s is an edge of its own", dock)
+			seen[edge] = dock
+		}
 	}
 }
 

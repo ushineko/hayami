@@ -538,7 +538,13 @@ something else between hayami reading it and acting on it.
   directory, with a time limit, and a malformed answer is an error
   (`internal/desktop/dock_linux.go`). To change Dock the panel replaces its
   own process with the program it was started from, with its own arguments and
-  environment (`startAgain`, `internal/gui/dock.go`).
+  environment (`startAgain`, `internal/gui/dock.go`). On Windows the window is an
+  AppBar (fynedesygn's `glance/dock_windows.go`): the shell keeps the strip and
+  takes it back when the window or the process goes. The messages it answers can
+  be posted by any program of the session that may already move the window, and
+  only make it ask the shell for its strip again. The screen it is docked on is
+  kept in the settings as the display's device path, which names the monitor's
+  model and connector and leaves the machine no more than the rest of them do.
 - VPN health checks send one ICMP echo and look up one name per check, at the
   interval chosen, only for a tunnel that is connected and only to a target in the
   settings (`internal/core/vpncheck_linux.go`, spec 085). A settings file aiming a

@@ -4,14 +4,15 @@
 
 ## Status: INCOMPLETE
 
-Plasma is built. Windows (R19) is not, and follows in a PR of its own; the
-criteria that name both platforms stay open until then.
+Both platforms are built. Open: Windows with two screens, and the real-window
+checks left unticked below.
 
 ## Executive Summary
 
-On KDE Plasma the panel docks to any edge of a screen. Its window is a layer
-surface, made by a small fork of GLFW, and the strip it reserves is its own size
-and follows it, so maximized windows make room. Its drawers fill the edge, and it
+On KDE Plasma and Windows the panel docks to any edge of a screen. On Plasma its
+window is a layer surface, made by a small fork of GLFW, and on Windows an AppBar,
+made by fynedesygn. The strip it reserves is its own size and follows it, so
+maximized windows make room. Its drawers fill the edge, and it
 comes back with them after a restart, which a change to Dock is. A reviewer should
 look first at `remakeLayerSurface` in the fork's `wl_window.c`,
 `internal/gui/dock.go`, `internal/gui/layout.go`, and the B7 paragraphs on the two
@@ -320,12 +321,14 @@ the strip follows the docked screen, and a hidden panel keeps its strip.
   edge and is sent with each resize (R8). When the compositor closes it (its
   screen went), GLFW makes it again on the remaining screen rather than
   closing the window (R11).
-- R19 **Windows: an AppBar.** The panel registers with `ABM_NEW`, sets the
-  strip with `ABM_QUERYPOS` and `ABM_SETPOS`, places itself in the strip's
-  corner, and places itself again on `ABN_POSCHANGED` (the docking race
-  found in the spike) through a hook on the window's procedure. It answers
-  `ABN_FULLSCREENAPP` as spec 051 answers a full-screen app, and removes
-  the AppBar on exit.
+- R19 **Windows: an AppBar**, fynedesygn's (`glance.Window.Dock`, its spec 091).
+  The window registers with `ABM_NEW`, sets the strip with `ABM_QUERYPOS` and
+  `ABM_SETPOS`, sets it again at each change of its size and on
+  `ABN_POSCHANGED`, and removes the AppBar on exit. Its place is corrected in
+  the window's procedure as each move and resize is made, which settles the
+  docking race found in the spike without a second move. `ABN_FULLSCREENAPP` is
+  not answered: spec 051 already hides the panel for a full-screen app, and the
+  strip stays.
 - R20 The docked layout (R6–R9) is fynedesygn's: a glance panel that is told
   the strip's length shares it among its drawers. hayami does not lay drawers out itself.
 
@@ -339,7 +342,7 @@ the strip follows the docked screen, and a hidden panel keeps its strip.
 - [x] `config`: Dock resolves off, left, right, top and bottom, and anything else to
       off; the gap resolves to 0 when unset or negative, and to the largest
       offered when more (unit tests).
-- [ ] The capability check offers Dock on a session with layer-shell v5 and
+- [x] The capability check offers Dock on a session with layer-shell v5 and
       on Windows, and not on X11, under XWayland, with layer-shell older than
       v5, or on macOS (unit test on the check, fed sessions); the
       preferences page hides the setting where it is not offered (headless).
@@ -366,10 +369,10 @@ the strip follows the docked screen, and a hidden panel keeps its strip.
       the maximize area is unchanged while it plays and after it ends (R12).
 - [x] Real window, Plasma: the main screen switched off moves the strip to
       the other screen, and it comes back with the screen (R11).
-- [ ] Real window, Windows VM: docked right and left, a maximized window
+- [x] Real window, Windows VM: docked to each edge, a maximized window
       fits beside the strip, and the panel sits in the strip after docking
-      (falsified by removing the `ABN_POSCHANGED` placement, which left it
-      beside the strip in the spike); drawers and Fill as on Plasma; a
+      (falsified by removing the correction of its place, which left it
+      outside the strip); the drawers fill the edge as on Plasma; a
       full-screen app hides the panel and keeps the strip.
 - [ ] Two screens, on both platforms: docked on the secondary screen, its
       maximized window fits beside the strip and the primary screen's
@@ -512,6 +515,23 @@ between the landscape and the portrait screen several times.
 **A KWin tile keeps its share of what is left.** A window tiled to start 15 % down
 the portrait screen, to leave room for a floating panel, started 15 % down what
 the docked panel left, and so left the room twice. Maximized windows do not.
+
+**The real panel on the Windows VM (2026-12-03).** Windows 11, one screen of 3840
+by 2160 at 150 %, taskbar at the bottom, Notepad maximized. Device pixels.
+
+| Docked | Drawers | Panel | Work area |
+|---|---|---|---|
+| Right | three | 3190,0 650x2088 | 0,0-3190,2088 |
+| Left | three | 0,0 650x2088 | 650,0-3840,2088 |
+| Top | three | 0,0 3840x515 | 0,515-3840,2088 |
+| Bottom | three | 0,1573 3840x515 | 0,0-3840,1573 |
+| Right, gap 8 | none | 3441,12 399x515 | 0,0-3441,2088 |
+| Right, a full-screen window in front | three | hidden | 0,0-3190,2088 |
+| Killed | | gone | 0,0-3840,2088 |
+
+Docked left from Preferences by a click, a floating panel started again docked,
+with its two drawers and Preferences open. Turned off there, it floated where it
+had been and the work area was whole.
 
 ## Gaps found
 
