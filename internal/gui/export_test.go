@@ -832,3 +832,8 @@ func WindowHeight(p *Panel) float32 { return p.win.Window().Canvas().Size().Heig
 // MeasureDock asks the compositor for the strip, as a docked panel does when
 // it starts.
 func MeasureDock(p *Panel) { p.measureDock() }
+
+// EndDraws is the window's loop returning, and Do hands the panel a draw as a
+// poll does.
+func EndDraws(p *Panel)     { p.endDraws() }
+func Do(p *Panel, f func()) { p.do(f) }

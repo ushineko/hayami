@@ -137,6 +137,27 @@ type Panel struct {
 	// more than one poller replaces it, because the test driver runs fyne.Do
 	// on the caller's goroutine and two pollers would then draw at once.
 	do func(func())
+
+	// ended is set once the window's loop has returned. See endDraws.
+	ended atomic.Bool
+}
+
+/*
+endDraws drops what is drawn from now on. Once its loop has ended Fyne runs
+what it is given at once, on the caller's goroutine, with GLFW already shut
+down: a reading that arrived while the panel was putting its settings away
+resized a window that was gone, and the panic lost the settings and the
+restart a change to Dock asks for.
+*/
+func (p *Panel) endDraws() {
+	p.ended.Store(true)
+}
+
+// draw is fyne.Do until the window's loop has ended, and nothing after.
+func (p *Panel) draw(f func()) {
+	if !p.ended.Load() {
+		fyne.Do(f)
+	}
 }
 
 // card is one section's card and the pieces in it, kept so a poll repaints
@@ -291,10 +312,10 @@ func New(a fyne.App, o Options) *Panel {
 		cache: readings.Cache{},
 		shown: map[string]bool{},
 		wake:  map[string]chan struct{}{},
-		do:    fyne.Do,
 		opts:  o,
 		app:   a,
 	}
+	p.do = p.draw
 
 	for _, s := range o.Sources {
 		p.wake[s.Key()] = make(chan struct{}, 1)
@@ -1519,6 +1540,7 @@ func Start(o Options) error {
 	p.Poll(ctx)
 
 	p.win.ShowAndRun()
+	p.endDraws()
 
 	// The detail's poll first: on Windows the network list holds a trace
 	// session open, which outlives a process that does not close it.

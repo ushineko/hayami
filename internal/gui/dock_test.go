@@ -143,3 +143,16 @@ func TestADockedRowFillsItsEdge(t *testing.T) {
 	}
 	assert.False(t, gui.FillOffered(p))
 }
+
+// A reading that arrives once the window's loop has ended is dropped: drawn,
+// it resized a window GLFW had already let go of, and the panel crashed
+// before it had saved its settings or started itself again.
+func TestNothingIsDrawnOnceTheWindowHasGone(t *testing.T) {
+	p := gui.New(test.NewTempApp(t), gui.Options{Title: "hayami"})
+	drawn := 0
+	gui.Do(p, func() { drawn++ })
+	assert.Equal(t, 1, drawn)
+	gui.EndDraws(p)
+	gui.Do(p, func() { drawn++ })
+	assert.Equal(t, 1, drawn, "drawn after the end")
+}
