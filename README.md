@@ -134,11 +134,15 @@ beside the cards and share the width. **Gap** keeps some space from the
 desktop's own panel, for one that draws past the room it takes. Changing either
 restarts the panel, which comes back with its drawers open. A docked panel
 cannot be dragged or tucked; turn Dock off and it floats where it was before.
-If its screen is switched off it is meant to move to another and come back.
+If its screen is switched off it moves to another, and comes back with it.
 
 Windows you have put in a KWin tile keep their share of the room that is left,
 so a tile that left space for a floating panel leaves it again below a docked
 one. Maximize the window, or change the tile.
+
+KWin knows a docked panel by the window class `hayami`, and the floating one
+and Preferences by `io.ushineko.hayami`. A window rule, or a blur effect that
+goes by class, needs both.
 
 Dock needs a Wayland session whose compositor has layer-shell version 5, which
 Plasma 6.8 has and GNOME does not. Where it is missing the setting is not shown.
@@ -904,7 +908,7 @@ MIT. See
   settings were saved.
 - **Changed**: `make vuln`'s second scan reads upstream GLFW as well as
   upstream Fyne, since both are replaced by forks.
-- **Changed**: the panel builds on the Fyne fork's `v2.9.0-ushineko.6`, a
+- **Changed**: the panel builds on the Fyne fork's `v2.9.0-ushineko.7`, a
   newer Fyne base with fixes for fonts kept after a theme change, widgets
   held for a minute after they leave the window, fallback fonts parsed before
   any text needs them, and the image decoder's advisories. An image with

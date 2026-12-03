@@ -364,7 +364,7 @@ the strip follows the docked screen, and a hidden panel keeps its strip.
       with a gap set, it starts that far lower (R3, screenshot).
 - [ ] Real window, Plasma: a full-screen video covers the docked panel, and
       the maximize area is unchanged while it plays and after it ends (R12).
-- [ ] Real window, Plasma: the main screen switched off moves the strip to
+- [x] Real window, Plasma: the main screen switched off moves the strip to
       the other screen, and it comes back with the screen (R11).
 - [ ] Real window, Windows VM: docked right and left, a maximized window
       fits beside the strip, and the panel sits in the strip after docking
@@ -502,8 +502,12 @@ room script looks for the running program's own name.
 panel, docked on one of them. When the screen was switched off the compositor
 closed the layer surface; the panel made the next within a millisecond on the
 screen left, and made it again on the named one when it returned. It drew its
-clock each second throughout, also when the screens slept first. A real monitor
-that sleeps and drops off is the check left for the desk (R11).
+clock each second throughout, also when the screens slept first.
+
+**A real monitor switched off and on (R11).** Checked by the operator on the
+desk: the panel, docked on the main screen, moved to the other when that monitor
+was switched off and back when it was switched on. They also moved the dock
+between the landscape and the portrait screen several times.
 
 **A KWin tile keeps its share of what is left.** A window tiled to start 15 % down
 the portrait screen, to leave room for a floating panel, started 15 % down what
