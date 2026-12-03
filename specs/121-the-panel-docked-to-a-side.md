@@ -4,8 +4,7 @@
 
 ## Status: INCOMPLETE
 
-Both platforms are built. Open: Windows with two screens, and the real-window
-checks left unticked below.
+Both platforms are built. Open: the real-window checks left unticked below.
 
 ## Executive Summary
 
@@ -374,10 +373,14 @@ the strip follows the docked screen, and a hidden panel keeps its strip.
       (falsified by removing the correction of its place, which left it
       outside the strip); the drawers fill the edge as on Plasma; a
       full-screen app hides the panel and keeps the strip.
-- [ ] Two screens, on both platforms: docked on the secondary screen, its
+- [x] Two screens, Windows VM: docked on the secondary screen, its
       maximized window fits beside the strip and the primary screen's
       maximized window is unchanged; docked on the edge where the two screens
-      meet, the same (R11). Geometry from KWin and `GetWindowRect`.
+      meet, the same; the docked screen switched off moves the panel to the
+      other, and it comes back with the screen (R11). Geometry from
+      `GetWindowRect`.
+- [ ] Two screens, Plasma: the same maximized windows, on the secondary
+      screen and where the two meet (R11). Geometry from KWin.
 - [ ] The drawers, their order, Fill and the tuck come back after a quit, a
       kill and a change of Dock (headless, and on a real window docked and
       floating) (R21).
@@ -410,8 +413,8 @@ the strip follows the docked screen, and a hidden panel keeps its strip.
   rest.
 - **Two screens on Windows were not in the spike**: the VM has one. On
   Plasma the desk showed a named secondary screen and its shared edge
-  working (Results); on Windows an AppBar on a secondary monitor is assumed
-  from the documentation and is checked by an AC.
+  working (Results); on Windows it is checked by an AC, with the VM's second
+  output switched on.
 - **On Plasma the strip is kept by never hiding.** A hidden layer surface
   gives its strip back, and keeping one mapped is ruled out (R18). The
   assumption is that a full-screen window covers the top layer, as it
@@ -532,6 +535,29 @@ by 2160 at 150 %, taskbar at the bottom, Notepad maximized. Device pixels.
 Docked left from Preferences by a click, a floating panel started again docked,
 with its two drawers and Preferences open. Turned off there, it floated where it
 had been and the work area was whole.
+
+With a second screen of 1920 by 1080 at 175 % to the right of it, and a window
+maximized on each. That window ended at the panel on the docked screen and was
+whole on the other. Started with three drawers; the second screen has room for
+one.
+
+| Docked on | Panel | Work area of its screen |
+|---|---|---|
+| Second, right | 4980,0 780x996 | 3840,0-4980,996 |
+| Second, left (where the two meet) | 3840,0 780x996 | 4620,0-5760,996 |
+| Second, top | 3840,0 1920x618 | 3840,618-5760,996 |
+| Second, bottom | 3840,378 1920x618 | 3840,0-5760,378 |
+| Second, left, no drawer, gap 8 | 3840,14 467x618 | 4307,0-5760,996 |
+| Main, right (where the two meet) | 3190,0 650x2088 | 0,0-3190,2088 |
+| Second, right; that screen gone | 3190,0 650x2088, on the main one | 0,0-3190,2088 |
+| the screen back | 4980,0 780x996 | 3840,0-4980,996 |
+| the screen back at 2560 by 1440 | 5620,0 780x1356 | 3840,0-5620,1356 |
+| Second one left of the main, left | -1920,0 780x996 | -1140,0-0,996 |
+| Second one left of the main, right | -780,0 780x996 | -1920,0--780,996 |
+
+The first build lost the panel when its screen went: Windows 11 minimises the
+windows of a screen that goes away, and an empty strip was left on the other.
+fynedesygn restores the window first now.
 
 ## Gaps found
 

@@ -895,7 +895,8 @@ MIT. See
 - **Added**: the panel docks to an edge of the screen on Windows too, with the
   same Dock and Gap on the Window page of Preferences. Maximized windows fit
   beside it and make room as it grows, its details fill the edge, and it hides
-  for a full-screen app without giving up its strip (spec 121, #436).
+  for a full-screen app without giving up its strip. It moves to the main screen
+  while its own is off, and back when that returns (spec 121, #436).
 
 ### 0.25.0 (2026-12-02)
 
