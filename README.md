@@ -1,6 +1,6 @@
 # hayami (早見)
 
-**Version**: 0.24.1
+**Version**: 0.25.0
 
 *a chart you read at a glance*
 
@@ -889,7 +889,7 @@ MIT. See
 
 ## Changelog
 
-### Unreleased
+### 0.25.0 (2026-12-02)
 
 - **Added**: the detail drawers can open above or below the cards, in a
   column, for a panel down a side of the screen: Above or below by the room,
