@@ -1,6 +1,6 @@
 # hayami (早見)
 
-**Version**: 0.25.0
+**Version**: 0.26.0
 
 *a chart you read at a glance*
 
@@ -890,7 +890,7 @@ MIT. See
 
 ## Changelog
 
-### Unreleased
+### 0.26.0 (2026-12-03)
 
 - **Added**: the panel docks to an edge of the screen on Windows too, with the
   same Dock and Gap on the Window page of Preferences. Maximized windows fit
