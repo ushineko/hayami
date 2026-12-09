@@ -17,6 +17,7 @@ import (
 
 	"github.com/ushineko/hayami/internal/buildinfo"
 	"github.com/ushineko/hayami/internal/cli"
+	"github.com/ushineko/hayami/internal/desktop"
 	"github.com/ushineko/hayami/internal/gui"
 	"github.com/ushineko/hayami/internal/prefs"
 )
@@ -31,6 +32,8 @@ func main() {
 	// console program and the note is right for it.
 	cobra.MousetrapHelpText = ""
 	tuneGC(os.Getenv)
+	// Before any window: NVIDIA's libraries read it when EGL is first used.
+	desktop.WorkAroundExplicitSync()
 
 	root := cli.GUI(buildinfo.Version(), prefs.Pages(), func(o cli.Options) error {
 		return gui.Start(gui.Options{
