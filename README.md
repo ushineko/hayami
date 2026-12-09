@@ -890,6 +890,16 @@ MIT. See
 
 ## Changelog
 
+### Unreleased
+
+- **Fixed**: on Linux with NVIDIA's driver under Wayland, the desktop panel no
+  longer grows by some 15 MB an hour. egl-wayland2 1.0.2 and earlier keep a
+  buffer-release event for every frame drawn under explicit sync (fixed upstream
+  in NVIDIA/egl-wayland2#56, not yet released), so the panel turns explicit sync
+  off for itself while one of those is installed. Setting
+  `__NV_DISABLE_EXPLICIT_SYNC` yourself, to `0` or `1`, still decides
+  (spec 122, #449).
+
 ### 0.26.0 (2026-12-03)
 
 - **Added**: the panel docks to an edge of the screen on Windows too, with the
