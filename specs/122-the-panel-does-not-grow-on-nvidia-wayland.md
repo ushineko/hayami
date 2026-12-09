@@ -2,10 +2,7 @@
 
 **Issue**: #449
 
-## Status: INCOMPLETE
-
-Built and verified on the desk. Open: `make test` on CI (one test needs a
-Python module the desk lacks).
+## Status: COMPLETE
 
 ## Executive Summary
 
@@ -114,12 +111,13 @@ Decided with the operator (2026-12-08):
 - [x] Run with `__NV_DISABLE_EXPLICIT_SYNC=0`, the panel keeps it: 422 syncobj
   requests for 211 frames, and only the four releases from the buffers'
   creation dispatched.
-- [ ] `make test` and `make lint` pass on Linux, and the Windows build compiles.
+- [x] `make test` and `make lint` pass on Linux, and the Windows build compiles.
   `make lint`: 0 issues. The desktop package linted as Windows shows only the
   five gosec findings `main` already has, and `hayami-tui` and the desktop
   package build for Windows and macOS. `make test` passes except
   `TestTheSlugAgreesWithThePythonItself`, which fails the same way on `main`
-  on the desk (the Python it runs lacks `structlog`); left open for CI.
+  on the desk (the Python it runs lacks `structlog`). On CI (PR #450) Test and
+  lint, Test on Windows, Test on macOS and Fuzz all pass.
 - [x] A changelog line under `### Unreleased` in `README.md`.
 
 ## Out of scope
