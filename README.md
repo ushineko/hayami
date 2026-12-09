@@ -1,6 +1,6 @@
 # hayami (早見)
 
-**Version**: 0.26.0
+**Version**: 0.26.1
 
 *a chart you read at a glance*
 
@@ -890,7 +890,7 @@ MIT. See
 
 ## Changelog
 
-### Unreleased
+### 0.26.1 (2026-12-08)
 
 - **Fixed**: on Linux with NVIDIA's driver under Wayland, the desktop panel no
   longer grows by some 15 MB an hour. egl-wayland2 1.0.2 and earlier keep a
