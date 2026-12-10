@@ -84,9 +84,9 @@ func libraryVersion(name string) []int {
 	return version
 }
 
-// eglWayland2Dirs are where distributions install NVIDIA's libraries: Arch and
+// nvidiaLibraryDirs are where distributions install NVIDIA's libraries: Arch and
 // Fedora's, then Debian and Ubuntu's multiarch directories.
-var eglWayland2Dirs = []string{
+var nvidiaLibraryDirs = []string{
 	"/usr/lib",
 	"/usr/lib64",
 	"/usr/lib/x86_64-linux-gnu",
@@ -101,5 +101,5 @@ driver's libraries read the variable when EGL is first used. It reports whether
 it set the variable.
 */
 func WorkAroundExplicitSync() bool {
-	return disableExplicitSync(os.LookupEnv, os.Setenv, eglWayland2Dirs)
+	return disableExplicitSync(os.LookupEnv, os.Setenv, nvidiaLibraryDirs)
 }
