@@ -32,8 +32,9 @@ func main() {
 	// console program and the note is right for it.
 	cobra.MousetrapHelpText = ""
 	tuneGC(os.Getenv)
-	// Before any window: NVIDIA's libraries read it when EGL is first used.
+	// Before any window: NVIDIA's libraries read these when EGL is first used.
 	desktop.WorkAroundExplicitSync()
+	desktop.WorkAroundDriverProfiler()
 
 	root := cli.GUI(buildinfo.Version(), prefs.Pages(), func(o cli.Options) error {
 		return gui.Start(gui.Options{

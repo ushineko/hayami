@@ -890,6 +890,15 @@ MIT. See
 
 ## Changelog
 
+### Unreleased
+
+- **Fixed**: on Linux with NVIDIA's driver, the desktop panel no longer grows
+  by some 2.5 MB an hour. An array in the driver's `libnvidia-eglcore` grows by
+  about 48 bytes a frame and is never trimmed, so the panel sets
+  `__GL_4718a5=0` for itself, a key users found that stops it. NVIDIA does not
+  document the key, and what else it changes is not known; set it yourself, to
+  `1` for instance, to keep the driver's default (spec 123, #452).
+
 ### 0.26.1 (2026-12-08)
 
 - **Fixed**: on Linux with NVIDIA's driver under Wayland, the desktop panel no
