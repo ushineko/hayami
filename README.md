@@ -1,6 +1,6 @@
 # hayami (早見)
 
-**Version**: 0.26.1
+**Version**: 0.26.2
 
 *a chart you read at a glance*
 
@@ -890,7 +890,7 @@ MIT. See
 
 ## Changelog
 
-### Unreleased
+### 0.26.2 (2026-12-10)
 
 - **Fixed**: on Linux with NVIDIA's driver, the desktop panel no longer grows
   by some 2.5 MB an hour. An array in the driver's `libnvidia-eglcore` grows by
