@@ -2,7 +2,12 @@
 
 **Issue**: #396
 
-## Status: INCOMPLETE
+## Status: COMPLETE
+
+Shipped in 0.23.0–0.24.x on Linux, Windows and macOS. What was left open moved
+to its own issue (operator's decision, 2026-12-11), marked "Moved to" in the
+criteria below: #457 (the macOS installer, phase 5b), #458 (three behaviours
+without a test) and #459 (the Mac's RSS under load).
 
 ## Context
 
@@ -113,7 +118,7 @@ meets them lands.
 | 3c | The systemd user units (`internal/api/unit`, standard library only: written as the person, hayami's mark on each, `RemoveOnStop`, `try-restart` on an upgrade), the installer's Service page (`api`: `auto`, `once`; `auto` sets the service up the first time the installer decides, by a marker in the install directory, and never gives back one removed), `install.sh` and `uninstall.sh`, `hayami-tui api status` with the manager's state, `docs/api.md`, CLAUDE.md, and the desk's end-to-end run. The adversarial review's two findings fixed and pinned | This PR |
 | 4 | Windows per-user service: the pipe (`\\.\pipe\hayami-api-<SID>`, `go-winio`, an access list of the account alone, made as the first instance), `serve` under the service manager (`svc.Run`; an account that never ran hayami is served nothing), the client's pipe dial on `x/sys` with its check of who serves the pipe, the template running a copy in Program Files (decided with the operator: every account that signs in runs it), its recovery actions, the upgrade that stops, replaces and restarts the instances, the removal that deletes them before the template, the hidden `api-service` step the installer and scripts run elevated, one UAC prompt on an upgrade under `--yes` too (decided with the operator), `api status` on Windows, the tests run on the Windows VM and on CI's runner, and the VM's end-to-end run. The adversarial review's open question tested on the VM (an administrator's instance has the limited token) and its two findings fixed and pinned | This PR |
 | 5a | macOS: the socket in the per-user `$TMPDIR` with `LOCAL_PEERCRED`, launchd's socket taken over without cgo (a libSystem trampoline), the person's launchd agent written by hayami's own plist writer and loaded into `gui/<uid>`, `api-service install` and `remove` as the person until fynstall has a macOS target, the `macos-latest` CI job, and the Mac's end-to-end run. Found on the way, each fixed and pinned: the Fyne fork did not build on darwin without cgo (fork `v2.8.3-ushineko.5`); the bandwidth source's VPN rows panicked on a machine with no VPN system; launchd refuses `<false></false>`; launchd makes the socket and not its directory; two races in an upgrade. The adversarial review's two findings fixed and pinned | This PR |
-| 5b | The installer's Service page on macOS, when fynstall builds a macOS installer (ushineko/fynstall#75) | — |
+| 5b | The installer's Service page on macOS, when fynstall builds a macOS installer (ushineko/fynstall#75) | Moved to #457 |
 
 ## Requirements
 
@@ -459,8 +464,8 @@ for review.
       is cut to 4 KiB with `truncated: true`
 - [x] Rates, temperatures, percentages and times are JSON numbers and RFC
       3339 strings; an unknown value is `null`, not absent
-- [ ] Each detail is read once per poll whether the window, the terminal and
-      the service all show it (counting fake Detailer)
+- Moved to #458: each detail is read once per poll whether the window, the
+  terminal and the service all show it (counting fake Detailer)
 
 ### Service behaviour
 
@@ -472,10 +477,10 @@ for review.
 - [x] Two clients of the same section cause one poll per interval
 - [x] A section with no client for its lease stops being polled; a detail's
       lease lapsing calls `CloseDetail`
-- [ ] The first request for an unread section waits for its first poll; the
-      next poll's response carries rates
-- [ ] A settings change (a chosen interface) shows in the next poll without
-      a restart
+- Moved to #458: the first request for an unread section waits for its
+  first poll; the next poll's response carries rates
+- Moved to #458: a settings change (a chosen interface) shows in the next
+  poll without a restart
 - [x] The SSE stream sends an initial event, an event per new poll, a
       keepalive comment, and ends the lease on disconnect; the seventeenth
       stream is 503
@@ -521,7 +526,7 @@ for review.
 - [x] The load test is falsified: a single unbuffered stream writer, or a
       poll taken under the request's lock, makes it fail. The fault is then
       put back
-- [ ] `hayami-tui api load --clients 32 --streams 8 --duration 5m` against
+- [x] `hayami-tui api load --clients 32 --streams 8 --duration 5m` against
       the installed service on the desk, on the Windows VM and on the Mac runs with
       no errors.
       The service's RSS is flat in the last three minutes, `api check`
@@ -537,7 +542,8 @@ for review.
   `api check` passing straight afterwards, the agent the same process
   throughout. Its RSS rose from 34 to 37.8 MB, 1.1 MB of that in the last
   three minutes and slowing: settling, but not flat as the criterion has
-  it, so this stays open for the operator to judge, or for a longer run.
+  it. Accepted for the Mac by the operator (2026-12-11); the longer run
+  that would settle it is #459.
 
 ### Platforms and installer
 
@@ -558,16 +564,16 @@ for review.
 - [x] An address longer than `sun_path` is refused with an error naming the
       limit (unit test, Linux and macOS: `TestTheClientsAddressIsTheServices`,
       `TestTheAddressIsInThePerUserTemporaryDirectory`)
-- [ ] CI runs the `internal/api` tests, the load test included, on Linux,
+- [x] CI runs the `internal/api` tests, the load test included, on Linux,
       Windows and macOS runners (a `macos-latest` job is added to
       `build.yml`)
-- [ ] The installer page installs by default on a first install, keeps an
+- [x] The installer page installs by default on a first install, keeps an
       installed service by default, offers removal, and does not reinstall a
       removed one under `--yes` on an upgrade (installer tests, plus real
       runs on the desk, on the Windows VM and on the Mac)
-- [ ] An upgrade restarts the installed service on the new program (desk,
+- [x] An upgrade restarts the installed service on the new program (desk,
       the Windows VM and the Mac)
-- [ ] Uninstalling hayami removes the units, the instance and template, or
+- [x] Uninstalling hayami removes the units, the instance and template, or
       the agent, and the socket (desk, the Windows VM and the Mac)
 
   As built in 3c, Linux: the socket's mode and the other account's refusal,
@@ -582,8 +588,9 @@ for review.
   second `serve`'s refusal, the installer page's default, keep, removal and
   `--yes` behaviour, the upgrade's restart on the new program, and the
   uninstall's removal of the template and its copy all held on the Windows
-  VM (E2E results below). Each criterion above that names the Mac stays open
-  for 5.
+  VM (E2E results below). The Mac's half of the three installer criteria
+  waits on a macOS installer (phase 5b, ushineko/fynstall#75) and moved to
+  #457; they are ticked for Linux and Windows.
 
 ### Reference client and documents
 
