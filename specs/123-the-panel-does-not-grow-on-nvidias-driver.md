@@ -2,7 +2,7 @@
 
 **Issue**: #452
 
-## Status: INCOMPLETE
+## Status: COMPLETE
 
 ## Executive Summary
 
@@ -115,12 +115,26 @@ by a library it already loads; nothing crosses an account or a privilege.
   builds for Windows and macOS. `make lint`: 0 issues. `make test` passes
   except `TestTheSlugAgreesWithThePythonItself`, which fails the same way on
   `main` on the desk (the Python it runs lacks `structlog`).
-- [ ] Installed on both desks and started by the autostart unit with nothing
+- [x] Installed on both desks and started by the autostart unit with nothing
   set by the launcher. The variable is set with `setenv` after the process
   starts, so `/proc/PID/environ` does not show it; the released binary run
-  under gdb to `glfwInit` is the evidence that it is set.
-- [ ] Monitored on both desks: unnamed anonymous memory stays flat (under
+  under gdb to `glfwInit` is the evidence that it is set. 0.26.2 on both
+  desks (drivers 620.70.06 and 620.85.02): the launcher set no `__GL_`,
+  `__NV_` or `CLAUDE` variables, and under gdb at `glfwInit` `getenv`
+  returned `0` for `__GL_4718a5` and `1` for `__NV_DISABLE_EXPLICIT_SYNC`
+  on both.
+- [x] Monitored on both desks: unnamed anonymous memory stays flat (under
   0.5 MB an hour after the first 15 minutes) over at least four hours.
+  Sampled every 5 minutes, fitted from 0.27 to 4.53 hours of uptime:
+
+  | driver | unnamed anonymous memory | first half | second half |
+  |---|---|---|---|
+  | 620.70.06 | 6.4 → 6.6 MB, +0.04 MB/h | +0.07 | +0.02 |
+  | 620.85.02 | 6.3 → 6.8 MB, +0.12 MB/h | +0.21 | +0.04 |
+
+  Before 0.26.2 the same desks grew +2.37 and +2.63 MB/h. The C `[heap]`
+  and other mappings grew at most 0.05 MB/h; the Go heap moves with
+  garbage collection.
 - [x] A changelog line under `### Unreleased` in `README.md`.
 
 ## Out of scope
