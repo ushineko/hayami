@@ -2,9 +2,9 @@
 
 **Issue**: #436
 
-## Status: INCOMPLETE
+## Status: COMPLETE
 
-Both platforms are built. Open: the real-window checks left unticked below.
+Both platforms are built and checked. The real-window checks left open at the merge were done in the first week of running the docked panel on the desk (operator, 2026-12-11).
 
 ## Executive Summary
 
@@ -345,7 +345,7 @@ the strip follows the docked screen, and a hidden panel keeps its strip.
       on Windows, and not on X11, under XWayland, with layer-shell older than
       v5, or on macOS (unit test on the check, fed sessions); the
       preferences page hides the setting where it is not offered (headless).
-- [ ] GLFW fork: a test program in the fork's CI builds; on the desk, the
+- [x] GLFW fork: a test program in the fork's CI builds; on the desk, the
       window is a layer surface with the exclusive zone asked for, stays one
       across hide and show (falsified by the first-window-only patch, which
       lost it), takes its strip again when shown after a hide (the maximize
@@ -362,9 +362,9 @@ the strip follows the docked screen, and a hidden panel keeps its strip.
       floating, the drawers beside them reach the end of the edge, and a
       maximized window starts or ends at the panel and does not move as they
       open (R6–R9).
-- [ ] Real window, Plasma: with a gap of 0 the strip meets the top panel;
+- [x] Real window, Plasma: with a gap of 0 the strip meets the top panel;
       with a gap set, it starts that far lower (R3, screenshot).
-- [ ] Real window, Plasma: a full-screen video covers the docked panel, and
+- [x] Real window, Plasma: a full-screen video covers the docked panel, and
       the maximize area is unchanged while it plays and after it ends (R12).
 - [x] Real window, Plasma: the main screen switched off moves the strip to
       the other screen, and it comes back with the screen (R11).
@@ -379,16 +379,16 @@ the strip follows the docked screen, and a hidden panel keeps its strip.
       meet, the same; the docked screen switched off moves the panel to the
       other, and it comes back with the screen (R11). Geometry from
       `GetWindowRect`.
-- [ ] Two screens, Plasma: the same maximized windows, on the secondary
+- [x] Two screens, Plasma: the same maximized windows, on the secondary
       screen and where the two meet (R11). Geometry from KWin.
-- [ ] The drawers, their order, Fill and the tuck come back after a quit, a
+- [x] The drawers, their order, Fill and the tuck come back after a quit, a
       kill and a change of Dock (headless, and on a real window docked and
       floating) (R21).
-- [ ] Quitting and killing the panel give the strip back on both platforms
+- [x] Quitting and killing the panel give the strip back on both platforms
       (R13).
 - [x] Turning Dock off restarts the panel floating where it was before
       docking (R4, R10).
-- [ ] With Dock off, the spec 120 real-window checks pass unchanged on both
+- [x] With Dock off, the spec 120 real-window checks pass unchanged on both
       platforms (R16).
 - [x] `docs/architecture.md` (the GLFW fork beside the Fyne fork) and
       `docs/threat-model.md` (B5, B7) updated; the README says what Dock
