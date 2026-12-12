@@ -890,6 +890,13 @@ MIT. See
 
 ## Changelog
 
+### Unreleased
+
+- **Fixed**: on Windows the sensor helper no longer leaves the PCI bus's lock
+  held, which made LibreHardwareMonitor and every other program that reads
+  the bus wait and time out. sanshoku 0.7.0 releases the lock from the thread
+  that took it (#370).
+
 ### 0.26.2 (2026-12-10)
 
 - **Fixed**: on Linux with NVIDIA's driver, the desktop panel no longer grows
