@@ -1,6 +1,6 @@
 # hayami (早見)
 
-**Version**: 0.26.2
+**Version**: 0.26.3
 
 *a chart you read at a glance*
 
@@ -890,7 +890,7 @@ MIT. See
 
 ## Changelog
 
-### Unreleased
+### 0.26.3 (2026-12-12)
 
 - **Fixed**: on Windows the sensor helper no longer leaves the PCI bus's lock
   held, which made LibreHardwareMonitor and every other program that reads
