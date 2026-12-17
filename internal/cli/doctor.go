@@ -248,8 +248,12 @@ func Report(w io.Writer, findings []Finding) error {
 			}
 		}
 		if f.Err != nil {
-			if err := line(w, "", "", "! "+safetext.WithoutHome(f.Err.Error())); err != nil {
-				return err
+			// One line to each error errors.Join put together: line drops
+			// the newline between them, which would run them into one.
+			for msg := range strings.SplitSeq(f.Err.Error(), "\n") {
+				if err := line(w, "", "", "! "+safetext.WithoutHome(msg)); err != nil {
+					return err
+				}
 			}
 		}
 	}

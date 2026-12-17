@@ -890,6 +890,11 @@ MIT. See
 
 ## Changelog
 
+### Unreleased
+
+- **Fixed**: `doctor` prints each of a section's errors on a line of its own.
+  Two errors from one poll were run together into one line.
+
 ### 0.26.3 (2026-12-12)
 
 - **Fixed**: on Windows the sensor helper no longer leaves the PCI bus's lock
