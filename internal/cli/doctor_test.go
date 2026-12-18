@@ -214,6 +214,28 @@ func TestTheReportPutsEachReasonUnderItsSection(t *testing.T) {
 		"a failure must be distinguishable from an absence at a glance")
 }
 
+// A poll that failed for several reasons, joined, says each on a line of its
+// own. The line writer drops the newline errors.Join puts between them, which
+// ran two Razer errors together as "...battery gettera Razer device...".
+func TestTheReportPutsEachJoinedErrorOnItsOwnLine(t *testing.T) {
+	findings := []cli.Finding{{
+		Key:     "peripherals",
+		State:   cli.StateOK,
+		Summary: "F75 93%",
+		Err: errors.Join(
+			errors.New("a Razer reply to 0x0f/0x02, which is not a battery getter"),
+			errors.New("a Razer device refused 0x0f/0x03")),
+	}}
+
+	var out bytes.Buffer
+	require.NoError(t, cli.Report(&out, findings))
+
+	lines := strings.Split(strings.TrimRight(out.String(), "\n"), "\n")
+	require.Len(t, lines, 3)
+	assert.Contains(t, lines[1], "! a Razer reply to 0x0f/0x02, which is not a battery getter")
+	assert.Contains(t, lines[2], "! a Razer device refused 0x0f/0x03")
+}
+
 // doctor is on both binaries. A person whose panel is missing a card is
 // running the window, and telling them to install the other binary to find out
 // why is asking them to do the diagnosis this command is for.
