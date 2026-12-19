@@ -892,6 +892,12 @@ MIT. See
 
 ### Unreleased
 
+- **Fixed**: a Razer mouse no longer goes missing from the panel while hotaru
+  draws lighting to it. A Razer device keeps one reply, and hotaru's frames
+  took the battery's. sanshoku 0.8.0 holds the lock Razer programs share
+  around each request and its reply, and asks again for a reply that is not
+  its own; hotaru needs the same sanshoku for the lock to help
+  (ushineko/sanshoku#126).
 - **Fixed**: `doctor` prints each of a section's errors on a line of its own.
   Two errors from one poll were run together into one line.
 

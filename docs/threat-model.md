@@ -514,6 +514,17 @@ something else between hayami reading it and acting on it.
 
 **Defences.**
 
+- Reading a Razer battery takes the lock other programs share for that
+  device (sanshoku 0.8.0, its spec 049), for one request and its reply. On
+  Windows that is OpenRGB's `Global\RazerLinkReadWriteGuardMutex`, which
+  sanshoku creates, if nobody has, with an access list that lets every
+  account wait on it, so hotaru's service and the panel can share it. Any
+  account can therefore hold it, or create it first with a hostile list:
+  the read waits 250 ms and is a silent reading, and a mutex it cannot open
+  is read without the lock. On Linux it is an `flock` on the hidraw node,
+  which only an account that can open the node can take. Either way the
+  worst is a missing battery reading; nothing hayami shows can be changed
+  this way.
 - Ending processes signals PIDs the person drilled into, TERM before KILL,
   behind two presses, and counts what was refused rather than claiming
   (`endAll`, `internal/gui/kill_unix.go`; `internal/gui/kill_windows.go`).
