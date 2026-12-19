@@ -1,6 +1,6 @@
 # hayami (早見)
 
-**Version**: 0.26.3
+**Version**: 0.26.4
 
 *a chart you read at a glance*
 
@@ -890,7 +890,7 @@ MIT. See
 
 ## Changelog
 
-### Unreleased
+### 0.26.4 (2026-12-19)
 
 - **Fixed**: a Razer mouse no longer goes missing from the panel while hotaru
   draws lighting to it. A Razer device keeps one reply, and hotaru's frames
