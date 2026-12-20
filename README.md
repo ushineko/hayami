@@ -890,6 +890,15 @@ MIT. See
 
 ## Changelog
 
+### Unreleased
+
+- **Fixed**: a drawer's plot no longer stays blank until the panel restarts
+  (#467). Hidden for a minute, behind another list or in a drawer too short
+  for its summary, a plot came back with its space kept and nothing drawn in
+  it: Fyne had dropped its renderer, and the new one drew at no size.
+  fynedesygn 0.1.130 draws a plot, a meter's bar and a heat strip at their own
+  size.
+
 ### 0.26.4 (2026-12-19)
 
 - **Fixed**: a Razer mouse no longer goes missing from the panel while hotaru
