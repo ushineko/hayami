@@ -1,6 +1,6 @@
 # hayami (早見)
 
-**Version**: 0.26.4
+**Version**: 0.26.5
 
 *a chart you read at a glance*
 
@@ -890,7 +890,7 @@ MIT. See
 
 ## Changelog
 
-### Unreleased
+### 0.26.5 (2026-12-19)
 
 - **Fixed**: a drawer's plot no longer stays blank until the panel restarts
   (#467). Hidden for a minute, behind another list or in a drawer too short
