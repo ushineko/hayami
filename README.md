@@ -890,6 +890,15 @@ MIT. See
 
 ## Changelog
 
+### Unreleased
+
+- **Fixed**: pressing a mouse button past the eighth over the panel no longer
+  quits it (#470). GLFW, which the window is drawn through, numbers eight
+  buttons and asserted that a button was one of them before dropping the
+  rest, so a mouse with more aborted the panel. The GLFW fork hayami builds
+  with now drops such a button, and on Wayland one numbered below the left
+  button too.
+
 ### 0.26.5 (2026-12-19)
 
 - **Fixed**: a drawer's plot no longer stays blank until the panel restarts
