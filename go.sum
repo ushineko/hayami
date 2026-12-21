@@ -142,8 +142,8 @@ github.com/ushineko/fynedesygn v0.1.130 h1:gBxZfF+LaxqXZKMEELT0wJRY8pNI/UbVHS5w3
 github.com/ushineko/fynedesygn v0.1.130/go.mod h1:R/zmlvr3AsetXgdLAeovW2NY5QMkeQt0h5MlR+DH78U=
 github.com/ushineko/fynstall v0.2.6 h1:O29/X28KRxjLAO16Cuas5DmnT4RPxvlWEwO9S5Ao9QQ=
 github.com/ushineko/fynstall v0.2.6/go.mod h1:lQHMv843H2LvrE+3jlEgPAgjj5kKKKxkWNY6s7S3Ul8=
-github.com/ushineko/glfw/v3.4/glfw v0.1.0-ushineko.1 h1:uY49oY5FcAPfxmbc7IFjh62btZJfkax8q2T4BbK2c9Q=
-github.com/ushineko/glfw/v3.4/glfw v0.1.0-ushineko.1/go.mod h1:T5Dn0JwIJOX1euPZ/iT4tq6nFYtmukjcYa7937HuYK8=
+github.com/ushineko/glfw/v3.4/glfw v0.1.0-ushineko.2 h1:OQFpJp9kb6RH641XNnQnV+wrbMwYFr/oLGnBl4iwnpw=
+github.com/ushineko/glfw/v3.4/glfw v0.1.0-ushineko.2/go.mod h1:T5Dn0JwIJOX1euPZ/iT4tq6nFYtmukjcYa7937HuYK8=
 github.com/ushineko/sanshoku v0.8.0 h1:aXuJQHSQVrVqvKipQ5zffWshuMwNLitFCcPW0N3Zu6A=
 github.com/ushineko/sanshoku v0.8.0/go.mod h1:fCmgH+mFCK66xoZEW7QST/5CLoXhezR6gNFGeT/1qWY=
 github.com/xo/terminfo v0.0.0-20220910002029-abceb7e1c41e h1:JVG44RsyaB9T2KIHavMF/ppJZNG9ZpyihvCd0w101no=

@@ -105,5 +105,7 @@ replace fyne.io/fyne/v2 => github.com/ushineko/fyne/v2 v2.9.0-ushineko.7
 
 // GLFW cannot make a layer surface, which is what docks the panel on Wayland
 // (spec 121). The fork makes the first window one when the panel asks for it
-// through the environment, and is otherwise the version it starts from.
-replace github.com/go-gl/glfw/v3.4/glfw => github.com/ushineko/glfw/v3.4/glfw v0.1.0-ushineko.1
+// through the environment. It also drops a mouse button GLFW has no number
+// for, which GLFW 3.4 aborted on (#470), and is otherwise the version it
+// starts from.
+replace github.com/go-gl/glfw/v3.4/glfw => github.com/ushineko/glfw/v3.4/glfw v0.1.0-ushineko.2
