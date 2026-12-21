@@ -1,6 +1,6 @@
 # hayami (早見)
 
-**Version**: 0.26.5
+**Version**: 0.26.6
 
 *a chart you read at a glance*
 
@@ -890,7 +890,7 @@ MIT. See
 
 ## Changelog
 
-### Unreleased
+### 0.26.6 (2026-12-21)
 
 - **Fixed**: pressing a mouse button past the eighth over the panel no longer
   quits it (#470). GLFW, which the window is drawn through, numbers eight
