@@ -1,6 +1,6 @@
 # hayami (早見)
 
-**Version**: 0.26.6
+**Version**: 0.26.7
 
 *a chart you read at a glance*
 
@@ -890,7 +890,7 @@ MIT. See
 
 ## Changelog
 
-### Unreleased
+### 0.26.7 (2026-12-24)
 
 - **Fixed**: reading a Razer Mouse Dock Pro's battery no longer resets the
   dock (#473). sanshoku asked the dock's keyboard interface as well as its
