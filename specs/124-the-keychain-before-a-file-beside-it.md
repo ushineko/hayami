@@ -2,7 +2,7 @@
 
 **Issue**: #478
 
-## Status: INCOMPLETE
+## Status: COMPLETE
 
 ## Executive Summary
 
@@ -135,10 +135,10 @@ neither refuted any of the three paths:
 - [x] The readability check drops what it read (R5; `keychainCanRead`, and
   the review's "Checked").
 - [x] The adversarial review (B3) is done and `docs/threat-model.md` updated.
-- [ ] On the Mac, after the release: the service, in the login session, reads
+- [x] On the Mac, after the release: the service, in the login session, reads
   the Keychain and the usage section has a current reading; `hayami-tui` run
   over ssh, with the Keychain locked, reads the file and does not record a
-  refused login.
+  refused login. (0.26.8, 2026-12-25; see "E2E results".)
 
 ## Risks & Assumptions
 
@@ -164,6 +164,23 @@ neither refuted any of the three paths:
   session, with the stale file in place: it reads the file and reports the
   locked Keychain, and the shared cache gains no `login_refused_at`. Covers
   R2.
+
+### E2E results
+
+0.26.8 on the Mac, 2026-12-25 (UTC), with the stale file from #478 still in
+place:
+
+- **The service (R1).** Updated with `hayami-tui api-service install`. When
+  the gate opened at 07:26, the service read the Keychain and fetched: the
+  cache's `fetched_at` moved from 15 December to 07:26:22, its
+  `login_refused_at` was cleared, and `/v1/sections/usage` had no absences.
+  It fetched again at 07:30:25, also with no refusal. No Keychain prompt was
+  shown.
+- **Over ssh (R2).** `hayami-tui doctor --sections usage`, run as the gate
+  opened at 07:28:23 so that it made the fetch itself. It reported "CC ultra:
+  not refreshed", with `ErrKeychainLocked`'s text, beside the figures it had.
+  The cache's `login_refused_at` stayed null. Its failure moved the shared
+  gate by two minutes, as the threat model records under Accepted.
 
 ### Prod visibility
 
