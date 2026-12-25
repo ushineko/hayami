@@ -4,6 +4,9 @@
 
 ## Status: COMPLETE
 
+> **R1 is superseded by spec 124** (#478): on macOS the Keychain item comes
+> first when it can be read, and a file beside it is used only when it cannot.
+
 ## Executive Summary
 
 On macOS the usage section read "out of date" and never refreshed: recent

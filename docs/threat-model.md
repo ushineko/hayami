@@ -310,6 +310,17 @@ providers' APIs are reached over TLS.
 - A refusal is recorded in the shared cache as `login_refused_at`, a time
   and nothing else, so every viewer says "needs a login" (`Cached`,
   `internal/usage/cached.go`; spec 089).
+- On macOS the store is the one Claude Code uses (`DefaultStore`,
+  `internal/claude/store.go`; spec 124). Claude Code's Keychain item comes
+  first when its secret can be read; the secret that check reads is dropped
+  at once. A file planted beside a readable item is not read. When the item
+  is there but cannot be read (a locked Keychain, as over ssh), the file
+  beside it is read and never refreshed (`NoRefresh`). `Refresh` refuses such
+  a store, and a token of its that the server rejects is reported as the
+  locked Keychain, not as a refused login (`ErrKeychainLocked`,
+  `internal/panel/fetch.go`). So a process that cannot reach the Keychain
+  neither spends a token Claude Code may hold nor has every viewer say "needs
+  a login" for a login that is fine.
 
 - The forges' keys (spec 102) are found only when a person has switched a
   forge on, and held for one reading (`internal/forge/creds.go`). gh and
@@ -339,10 +350,29 @@ can send the GitLab key to a host of its choosing; it can already read
 rename can still be lost: milliseconds, where it was a network round trip.
 Closing it would mean taking Claude Code's undocumented lock.
 
+**Accepted (spec 124).** On macOS both stores are the account's own and are
+called `max`, so they share one cache entry:
+
+- **A failed fetch moves the shared gate.** A process that read the file in
+  place of a locked Keychain and failed still moves the gate, so other
+  viewers wait for it, behind the figures they had.
+- **Choosing the store can wait.** It reads the Keychain secret on each poll,
+  and on a locked Keychain in a desktop session that read can wait up to 30 s
+  and ask to unlock it.
+- **A spent Keychain item next to a live file reads as "needs a login"** for a
+  process that can read the Keychain. Claude Code in a desktop session would
+  choose the same store.
+- **A planted file that is read.** A same-account program that plants a file
+  while the Keychain is locked has it read. It could already write either
+  store and the cache.
+
 **Open findings.** None from the first assessment: #246–#250 and #248 were
 fixed in 0.11.13 (specs 076, 077), as was #256 (the token endpoint had
 moved, and every refresh failed). No path gave another account anything or
-put a token into output; see "Checked".
+put a token into output; see "Checked". #479, from the review of spec 124 and
+older than it: a refresh whose Keychain write-back fails, because the
+Keychain locked during the request, drops the rotated token, and Claude Code
+is logged out.
 
 **The service (spec 113).** `hayami-tui serve` is a long-running process
 holding the usage reader and its OAuth refresh, as the panel does; what is
@@ -942,11 +972,28 @@ the goal of a working proof of concept.
 | 2026-12-01 | B7 | The adversarial review of spec 119 (the Fyne fork on a newer base, #431): one reviewer given the change, the fork's twelve commits and the upstream base's move, and the attackers (someone pushing to the fork or to upstream Fyne, the author of a font or image the panel reads), then a separate refutation pass against the code. Read-only; the scans repeated on the desk. | Nothing crossed a boundary. `make vuln`'s second scan copies the git index, so before a change is staged it scans the base `main` requires, not the new one: reproduced, and filed (#432). A hand-built RGBA image whose pixels are fewer than its bounds reaches the GL upload without a copy, as it already could at its drawn size: out of hayami's reach, which shows no raster image, and noted for the fork. Refuted: the sweep destroying a renderer still drawn (below). |
 | 2026-12-01 | B7 | The adversarial review of the fix for #432 (`make vuln`'s second scan): one reviewer given the change, with experiments in a scratch repository, then a refutation pass on the desk. | Nothing crossed a boundary. The first fix, a scratch index built with `git add -A`, kept two faults of #432's kind and added one: a file flagged assume-unchanged was copied at its staged version and the scan passed; one flagged skip-worktree was left out; and every untracked file was written into the repository's objects. Replaced before merge by a copy of the directory that leaves git out, with `GOWORK` off; each case pinned by a probe that fails on #432's behaviour. Refuted: a filter command run by the copy, which needs a git config its writer could use to change the Makefile itself. |
 | 2026-12-02 | B5, B7 | The adversarial review of spec 121 (the panel docked to an edge, #436: the GLFW fork, the layer-shell check, the restart, the saved layout, the KWin scripts for an untitled window): one reviewer given the code and five attackers (the forks' and libraries' writers, a same-account program, another account, a hostile compositor, the privileged paths), with a throwaway compositor and a headless KWin, then its one memory-safety finding reproduced apart from it. Read-only. | Nothing crossed a boundary. Fixed before merge: a compositor that closes each layer surface as it is made, as one with no screen left may, ran the fork's handler inside itself until the stack was gone (now the event loop makes the next one, only while there is a screen and at most eight in a row; the same run under ASan and UBSan ends normally). The fix's first form left a frame in between that was never reported done, and the window blank: found on the headless KWin, closed in the GLFW fork and in the Fyne fork. Also fixed, each a fault without an attacker: the Wayland platform asked for after the toolkit had chosen one; the restart keeping it; a failed settings write ending the panel where it should start again; a screen's name or a gap edited by hand stopping the panel or putting it off the screen. Checked: below. |
+| 2026-12-24 | B3 | The adversarial review of spec 124 (the macOS Keychain before a file beside it, #478): one reviewer given the change and B3's attackers, and asked also for ways to lose a login with no attacker; then a separate pass that tried to refute each path against the code. Read-only. | Nothing crossed a boundary, and none of the three paths was refuted. Fixed before merge: falling back to the file on a locked Keychain refreshed from it, so a process over ssh could be refused for a token Claude Code had spent and have every viewer say "needs a login", or spend one the Keychain still held (now the file is read and never refreshed, `NoRefresh`). Filed: #479, older than the change, a Keychain write-back that fails losing the rotated token. Accepted: above. Checked: below. |
 
 ## Checked
 
 Paths that were tried against the code and found not to work, with what
 stops each. A review starts by reading these.
+
+### B3, spec 124, 2026-12-24
+
+- A file planted beside a readable Keychain item: not read, since the item
+  comes first.
+- The secret leaking through the readability check: it is dropped, and the
+  read's error carries the service and the exit status, not `security`'s
+  output.
+- The read and the write-back using different stores: one `Store` is chosen
+  per poll and the refresh writes to the store it read.
+- Another account: the login Keychain and the file are this account's, and
+  the change opens neither.
+- The test hooks for the platform and the Keychain: unexported variables,
+  set only by `export_test.go`.
+- A hostile token or usage response: handled as before; the change is in
+  which store is read.
 
 ### B1, 2026-10-31
 

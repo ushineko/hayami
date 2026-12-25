@@ -56,8 +56,15 @@ type Store struct {
 	// Keychain is set when the store is the macOS login Keychain rather than a
 	// file; Service and Account then name the generic-password item.
 	Keychain bool
-	Service  string
-	Account  string
+
+	// NoRefresh is set on the file when Claude Code's Keychain item is there
+	// and cannot be read now, as over ssh (spec 124). The file is read and
+	// its token used, and it is never refreshed: Claude Code may be keeping
+	// the item, and a refresh from the file could spend a token it holds or
+	// be refused for one it spent. Refresh refuses such a store.
+	NoRefresh bool
+	Service   string
+	Account   string
 }
 
 // Credentials are what a store holds.
@@ -126,16 +133,43 @@ func DefaultStore() (Store, error) {
 		Name: DefaultProfileName,
 		Path: filepath.Join(home, ".claude", CredentialsFile),
 	}
-	// Recent Claude Code on macOS keeps the default account's credentials in the
-	// login Keychain, not the file. Use the Keychain when the file is absent, so
-	// a machine that still has the file is unchanged.
-	if runtime.GOOS == "darwin" {
-		if _, err := os.Stat(file.Path); errors.Is(err, fs.ErrNotExist) {
-			return keychainStore(), nil
+	// Claude Code on macOS keeps the default account's credentials in the login
+	// Keychain and uses the file only when it cannot use the Keychain. Choose in
+	// the same order (#478, spec 124):
+	//
+	//   - the Keychain item, when it can be read. A file left beside it is one
+	//     Claude Code no longer refreshes, and refreshing with its token is
+	//     refused;
+	//   - otherwise the file, when there is one. With no item, it is the store,
+	//     refreshed like any file. With an item that cannot be read (the
+	//     Keychain is locked, as it is to a process started over ssh), the
+	//     file is read and never refreshed (NoRefresh): Claude Code may be
+	//     keeping the item, and a refresh from the file could spend a token it
+	//     holds or be refused for one it spent, and every viewer of the shared
+	//     cache would then say "needs a login";
+	//   - otherwise the Keychain, whose read error then says why there is
+	//     nothing.
+	if goos == "darwin" {
+		k := keychainStore()
+		if keychainReadable(k.Service, k.Account) {
+			return k, nil
 		}
+		if _, err := os.Stat(file.Path); errors.Is(err, fs.ErrNotExist) {
+			return k, nil
+		}
+		file.NoRefresh = keychainPresent(k.Service, k.Account)
 	}
 	return file, nil
 }
+
+// goos, keychainReadable and keychainPresent are the platform and the Keychain
+// lookups DefaultStore and Stores use: variables, so a test on any platform
+// can choose the macOS store without the macOS Keychain.
+var (
+	goos             = runtime.GOOS
+	keychainReadable = keychainCanRead
+	keychainPresent  = keychainExists
+)
 
 // keychainStore is the default store backed by the macOS login Keychain. The
 // account is the current user, which is how Claude Code names the item.
@@ -226,7 +260,7 @@ func storeBytes(s Store) ([]byte, error) {
 // storeExists reports whether a store is present to be read.
 func storeExists(s Store) bool {
 	if s.Keychain {
-		return keychainExists(s.Service, s.Account)
+		return keychainPresent(s.Service, s.Account)
 	}
 	_, err := os.Stat(s.Path)
 	return err == nil

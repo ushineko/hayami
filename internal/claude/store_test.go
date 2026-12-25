@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/ushineko/hayami/internal/claude"
+	"github.com/ushineko/hayami/internal/testenv"
 )
 
 // Every token in these tests is invented and looks it. A real one does not
@@ -123,4 +124,108 @@ func TestAStoreWithNoOauthObjectIsRefused(t *testing.T) {
 	_, err := claude.Read(claude.Store{Name: "empty", Path: path})
 
 	require.Error(t, err)
+}
+
+// keychain is the state of Claude Code's item in a test's macOS login Keychain.
+type keychain int
+
+const (
+	noItem   keychain = iota // there is no item
+	locked                   // the item is there and its secret cannot be read, as over ssh
+	unlocked                 // the item is there and can be read
+)
+
+// macOS is a home of this test's with or without Claude Code's credential
+// file, and a Keychain whose item is in state kc, on any platform. It returns
+// the default store's file and the Keychain items asked for.
+func macOS(t *testing.T, file bool, kc keychain) (string, *[]string) {
+	t.Helper()
+	profiles(t)
+	home := t.TempDir()
+	testenv.Home(t, home)
+	path := filepath.Join(home, ".claude", claude.CredentialsFile)
+	if file {
+		storeFile(t, filepath.Dir(path), "max")
+	}
+	var asked []string
+	claude.AsMacOS(t, func(service, _ string) (present, readable bool) {
+		asked = append(asked, service)
+		return kc != noItem, kc == unlocked
+	})
+	return path, &asked
+}
+
+// The default store on macOS is the one Claude Code uses: the Keychain item,
+// when it can be read. A file left beside it is one Claude Code no longer
+// refreshes, and a refresh with its token is refused (#478).
+func TestOnMacOSTheKeychainComesBeforeAFileBesideIt(t *testing.T) {
+	_, asked := macOS(t, true, unlocked)
+
+	got, err := claude.Stores()
+
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+	assert.True(t, got[0].Keychain, "the Keychain item, not the file beside it")
+	assert.Empty(t, got[0].Path)
+	assert.Equal(t, claude.DefaultProfileName, got[0].Name)
+	assert.Contains(t, *asked, os.Getenv(claude.KeychainServiceEnv), "the item asked for is Claude Code's")
+}
+
+// A locked Keychain, as a process started over ssh finds it, is one Claude
+// Code does not use: it uses the file, and so does this. It is read and never
+// refreshed, since Claude Code may be keeping the item: a refresh could spend
+// a token the item holds, or be refused for one it spent.
+func TestOnMacOSALockedKeychainLeavesTheFileUnrefreshed(t *testing.T) {
+	path, _ := macOS(t, true, locked)
+
+	got, err := claude.Stores()
+
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+	assert.False(t, got[0].Keychain)
+	assert.Equal(t, path, got[0].Path)
+	assert.True(t, got[0].NoRefresh, "the file beside a Keychain item is not refreshed")
+}
+
+func TestOnMacOSTheFileIsTheStoreWhenTheKeychainHasNoItem(t *testing.T) {
+	path, _ := macOS(t, true, noItem)
+
+	got, err := claude.Stores()
+
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+	assert.False(t, got[0].Keychain)
+	assert.Equal(t, path, got[0].Path)
+	assert.False(t, got[0].NoRefresh, "with no item, the file is the store and is refreshed")
+}
+
+func TestOnMacOSTheKeychainIsTheStoreWithNoFile(t *testing.T) {
+	macOS(t, false, unlocked)
+
+	got, err := claude.Stores()
+
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+	assert.True(t, got[0].Keychain)
+}
+
+// With no file to fall back on, a locked Keychain is still the store, so the
+// section says it could not be read rather than that there is no account.
+func TestOnMacOSALockedKeychainWithNoFileIsStillTheStore(t *testing.T) {
+	macOS(t, false, locked)
+
+	got, err := claude.Stores()
+
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+	assert.True(t, got[0].Keychain)
+}
+
+func TestOnMacOSWithNeitherThereIsNoDefaultStore(t *testing.T) {
+	macOS(t, false, noItem)
+
+	got, err := claude.Stores()
+
+	require.NoError(t, err)
+	assert.Empty(t, got, "no store to read is no account, not an error")
 }

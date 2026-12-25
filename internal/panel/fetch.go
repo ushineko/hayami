@@ -49,6 +49,14 @@ func fetchClaude(ctx context.Context, store claude.Store) usage.Fetch {
 			return nil, after, err
 		}
 
+		// A file read in place of a locked Keychain whose token is rejected is
+		// not a refused login: the login Claude Code keeps is in the Keychain,
+		// and every viewer of the shared cache would say "needs a login" for
+		// it (spec 124).
+		if store.NoRefresh && errors.Is(err, claude.ErrNeedsLogin) {
+			return nil, 0, claude.ErrKeychainLocked
+		}
+
 		// A rejected token is a person having to log in. It is still a failure
 		// and still moves the gate, because asking again in thirty seconds
 		// would neither fix it nor be polite.

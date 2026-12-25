@@ -84,6 +84,14 @@ func keychainWrite(service, account string, secret []byte) error {
 	return nil
 }
 
+// keychainCanRead reports whether the item's secret can be read now: it is
+// there, the Keychain is unlocked, and this program may read it. The secret
+// read is dropped at once.
+func keychainCanRead(service, account string) bool {
+	_, err := keychainRead(service, account)
+	return err == nil
+}
+
 // keychainExists reports whether the generic password item is present.
 func keychainExists(service, account string) bool {
 	ctx, cancel := context.WithTimeout(context.Background(), securityTimeout)

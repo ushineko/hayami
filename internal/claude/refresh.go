@@ -141,6 +141,9 @@ type refreshed struct {
 // refreshes on expiry too, and keeps other keys there. Writing what was read
 // before the request would put back what Claude Code wrote meanwhile.
 func Refresh(ctx context.Context, client *http.Client, s Store, c *Credentials) error {
+	if s.NoRefresh {
+		return ErrKeychainLocked
+	}
 	used := c.RefreshToken
 	if wasRefused(used) {
 		return ErrNeedsLogin
