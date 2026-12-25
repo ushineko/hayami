@@ -6,9 +6,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ushineko/hayami/internal/claude"
 	"github.com/ushineko/hayami/internal/config"
 	"github.com/ushineko/hayami/internal/core"
 	"github.com/ushineko/hayami/internal/forge"
+	"github.com/ushineko/hayami/internal/usage"
 	"github.com/ushineko/hayami/internal/view"
 )
 
@@ -81,6 +83,9 @@ func SetHTTPClient(t testing.TB, c *http.Client) {
 	httpClient = func() *http.Client { return c }
 	t.Cleanup(func() { httpClient = old })
 }
+
+// FetchClaude is the fetch the usage section makes for one Claude store.
+func FetchClaude(ctx context.Context, store claude.Store) usage.Fetch { return fetchClaude(ctx, store) }
 
 // SetUsageRead replaces the gather, so a test can drive the usage section's
 // reasons without a cache directory or a credential store.

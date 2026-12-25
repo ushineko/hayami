@@ -890,6 +890,15 @@ MIT. See
 
 ## Changelog
 
+### Unreleased
+
+- **Fixed**: on macOS the usage section no longer says "needs a login" while
+  Claude Code is signed in (#478, spec 124). With both Claude Code's Keychain
+  item and a `~/.claude/.credentials.json` beside it, hayami read the file,
+  which Claude Code no longer refreshes. It now reads the Keychain item when
+  it can. When the Keychain is locked, as over ssh, it reads the file without
+  refreshing it.
+
 ### 0.26.7 (2026-12-24)
 
 - **Fixed**: reading a Razer Mouse Dock Pro's battery no longer resets the

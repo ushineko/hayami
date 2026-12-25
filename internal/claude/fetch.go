@@ -47,6 +47,12 @@ const Timeout = 10 * time.Second
 // thirty seconds would neither fix it nor be polite.
 var ErrNeedsLogin = errors.New("this account needs a login")
 
+// ErrKeychainLocked is a NoRefresh store whose token has expired or was
+// refused (spec 124). Claude Code's login is in a Keychain this process cannot
+// read now, so the file was read in its place and is not refreshed. It is not
+// a refused login: the login in the Keychain may be fine.
+var ErrKeychainLocked = errors.New("the Keychain holding this account's login cannot be read now, and the file beside it is not refreshed")
+
 // Retryable is a failure the server asked us to wait out, carrying how long.
 type Retryable struct {
 	After time.Duration

@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
+	"os/user"
 	"runtime"
 	"testing"
 	"time"
@@ -101,6 +102,28 @@ func TestKeychainRoundTrip(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, string(raw), "keep_me", "an unknown field survives the rewrite")
 	assert.Contains(t, string(raw), `"top"`)
+}
+
+// The check DefaultStore chooses the Keychain by, against the real Keychain: an
+// item this program may read can be read, and one that is not there cannot
+// (#478). Which store follows from each answer is TestOnMacOS*'s. HOME is left
+// alone: `security` finds the login Keychain through it.
+func TestTheRealKeychainSaysWhetherAnItemCanBeRead(t *testing.T) {
+	keychainE2E(t)
+
+	u, err := user.Current()
+	require.NoError(t, err)
+	service := fmt.Sprintf("hayami-test-%d-%d", os.Getpid(), time.Now().UnixNano())
+	item := `{"claudeAiOauth":{"accessToken":"a1","refreshToken":"r1","expiresAt":1,"subscriptionType":"max"}}`
+	require.NoError(t, exec.CommandContext(t.Context(), securityBin,
+		"add-generic-password", "-U", "-A", "-s", service, "-a", u.Username, "-w", item).Run())
+	t.Cleanup(func() {
+		_ = exec.CommandContext(context.Background(), securityBin,
+			"delete-generic-password", "-s", service, "-a", u.Username).Run()
+	})
+
+	assert.True(t, keychainCanRead(service, u.Username), "an item this program may read")
+	assert.False(t, keychainCanRead(service+"-absent", u.Username), "an item that is not there")
 }
 
 func TestKeychainNotFoundIsErrNotExist(t *testing.T) {
