@@ -1,6 +1,6 @@
 # hayami (早見)
 
-**Version**: 0.26.7
+**Version**: 0.26.8
 
 *a chart you read at a glance*
 
@@ -890,7 +890,7 @@ MIT. See
 
 ## Changelog
 
-### Unreleased
+### 0.26.8 (2026-12-24)
 
 - **Fixed**: on macOS the usage section no longer says "needs a login" while
   Claude Code is signed in (#478, spec 124). With both Claude Code's Keychain
