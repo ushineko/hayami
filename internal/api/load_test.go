@@ -71,11 +71,22 @@ func TestManyClientsAtOnce(t *testing.T) {
 	// server's pools, and the runtime's threads, which it never gives back
 	// -- is not a client's (a heap profile of the load showed the rest of
 	// the difference to be those threads).
+	//
+	// What the burst is answered is not looked at, and neither is a request
+	// that fails (#476). Its 64 goroutines share one client that keeps four
+	// idle connections, so it closes and redials as it goes, and the server
+	// gives a connection's place back only once it sees the close: for a
+	// moment more than MaxConns are open, and the limiter refuses one with a
+	// 503 or, with enough refusals already in flight, by closing it, which
+	// the client reads as a broken pipe or a reset.
 	var burst sync.WaitGroup
 	for range 64 {
 		burst.Go(func() {
 			for _, p := range paths {
-				_, _, _ = h.get(t, p)
+				if resp, err := fetch(context.Background(), h.client, p); err == nil {
+					_, _ = io.Copy(io.Discard, resp.Body)
+					_ = resp.Body.Close()
+				}
 			}
 		})
 	}
