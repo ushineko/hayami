@@ -890,6 +890,14 @@ MIT. See
 
 ## Changelog
 
+### Unreleased
+
+- **Fixed**: reading a Razer Mouse Dock Pro's battery no longer resets the
+  dock (#473). sanshoku asked the dock's keyboard interface as well as its
+  control interface, and a request to the keyboard interface dropped the dock
+  off USB about three times a minute. sanshoku 0.8.1 asks only the control
+  interface.
+
 ### 0.26.6 (2026-12-21)
 
 - **Fixed**: pressing a mouse button past the eighth over the panel no longer

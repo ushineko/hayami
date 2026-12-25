@@ -286,8 +286,11 @@ func TestDoctorSaysInstallTheUdevRuleForADeviceThatMayNotBeOpened(t *testing.T) 
 	require.NoError(t, os.MkdirAll(node, 0o755))
 	require.NoError(t, os.WriteFile(filepath.Join(node, "uevent"),
 		[]byte("HID_ID=0003:00001532:000000A4\nHID_NAME=Razer Razer Mouse Dock Pro\n"), 0o600))
-	// Usage Page (0xFF00), the Razer control interface's vendor page.
-	require.NoError(t, os.WriteFile(filepath.Join(node, "report_descriptor"), []byte{0x06, 0x00, 0xFF}, 0o600))
+	// The Razer control interface: Usage Page (0xFF00), the vendor page, and a
+	// 90-byte feature report. sanshoku 0.8.1 asks only a node with a feature
+	// report; the dock's keyboard interface declares the page and no feature.
+	descriptor := []byte{0x06, 0x00, 0xFF, 0x09, 0x02, 0xA1, 0x01, 0x75, 0x08, 0x95, 0x5A, 0xB1, 0x01, 0xC0}
+	require.NoError(t, os.WriteFile(filepath.Join(node, "report_descriptor"), descriptor, 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(hidraw.DevRoot, "hidraw4"), nil, 0o000))
 
 	findings := cli.Diagnose(t.Context(), panel.Keys(), panel.Env{Counters: counters})
