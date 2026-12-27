@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -52,7 +53,8 @@ func TestAProcesssPageOffersToEndItsNameAndItsTree(t *testing.T) {
 	name := core.ProcessInfo(self).Name
 	require.NotEmpty(t, name)
 	assert.Equal(t, []string{view.KillNameAct(name), view.ActKill}, got[len(got)-2:])
-	if want := filepath.Base(os.Args[0]); len(want) < 15 {
+	// The table's name is the program's file name, without ".exe" on Windows.
+	if want := strings.TrimSuffix(filepath.Base(os.Args[0]), ".exe"); len(want) < 15 {
 		assert.Equal(t, want, name)
 	}
 }
