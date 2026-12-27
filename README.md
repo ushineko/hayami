@@ -1,6 +1,6 @@
 # hayami (早見)
 
-**Version**: 0.26.8
+**Version**: 0.27.0
 
 *a chart you read at a glance*
 
@@ -890,7 +890,7 @@ MIT. See
 
 ## Changelog
 
-### Unreleased
+### 0.27.0 (2026-12-26)
 
 - **Kill all** ends every process of a name (#483, spec 125). A program is
   often several processes that are siblings under a launcher, not
