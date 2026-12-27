@@ -14,6 +14,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"golang.org/x/sys/windows"
+
+	"github.com/ushineko/hayami/internal/core"
+	"github.com/ushineko/hayami/internal/view"
 )
 
 /*
@@ -204,7 +207,9 @@ is Kill all; its first press asks "Kill 2?" in its place, and the second
 ends the spinner and the child it started, both of the name.
 */
 func TestKillAllFromTheCoolerEndsTheName(t *testing.T) {
-	cpuLabel, _ := processorRows(t)
+	// Only the processor's row is clicked, so a machine with no card that
+	// reports to D3DKMT (a virtual one) runs this too.
+	cpuLabel := view.NameLabel("CPU", core.HostCPUName())
 	b, err := os.ReadFile(os.Args[0])
 	require.NoError(t, err)
 	program := filepath.Join(t.TempDir(), "hayamispin.exe")
@@ -231,9 +236,17 @@ func TestKillAllFromTheCoolerEndsTheName(t *testing.T) {
 	}
 	time.Sleep(listSettle)
 
-	// The spinner is the busiest name, so the first row.
+	// The spinner is the busiest name, so the first row. A row starts with
+	// its name at the left; the columns' heading above the rows (spec 092)
+	// has figures at the right too, and nothing at the left.
 	list := shoot(t, hwnd, "killall-list.png")
-	rows := figured(drawer(list, from, to))
+	ld := drawer(list, from, to)
+	var rows []span
+	for _, r := range figured(ld) {
+		if ws := ld.words(r); len(ws) > 0 && ws[0].From < (to-from)/4 {
+			rows = append(rows, r)
+		}
+	}
 	require.NotEmpty(t, rows, "picture %s", list.path)
 	tap(t, hwnd, from+(to-from)/3, (rows[0].From+rows[0].To)/2)
 	time.Sleep(listSettle)

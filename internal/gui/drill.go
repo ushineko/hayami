@@ -160,7 +160,8 @@ while one waits for its answer, that question and a Cancel.
 
 The answer is drawn where the button pressed was, so the pointer is already
 over it: Kill's in Kill's place with Cancel to its left, Kill all's in Kill
-all's place with Cancel to its right. The row is right-aligned and each
+all's place with Cancel in Kill's, or to its left where there is no Kill.
+The row is right-aligned and each
 place keeps one pinned width whatever it holds (killWords, nameWords), so a
 place does not move when what is in it changes. The other kill is not
 offered while one waits: two questions at once is one too many.
@@ -185,13 +186,17 @@ func (p *Panel) killButtons(d *drawer) []glance.DrawerSpec {
 		}
 	case d.naming != nil:
 		pids := d.naming
-		return []glance.DrawerSpec{
-			{Label: fmt.Sprintf(nameConfirm, len(pids)), Words: nameWords, On: func() {
-				d.naming = nil
-				p.end(d, pids)
-			}},
-			{Label: cancelLabel, On: cancel, Words: killWords},
+		answer := glance.DrawerSpec{Label: fmt.Sprintf(nameConfirm, len(pids)), Words: nameWords, On: func() {
+			d.naming = nil
+			p.end(d, pids)
+		}}
+		// Kill all is the last kill on a page without Kill, so its Cancel
+		// goes to its left: on its right, the Cancel would take the place
+		// Kill all was in, and the second press would land on it.
+		if !p.killable(d) {
+			return []glance.DrawerSpec{{Label: cancelLabel, On: cancel, Words: killWords}, answer}
 		}
+		return []glance.DrawerSpec{answer, {Label: cancelLabel, On: cancel, Words: killWords}}
 	}
 	var out []glance.DrawerSpec
 	if nameable {

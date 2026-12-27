@@ -103,8 +103,10 @@ func TestKillAllEndsSiblingsOfANameAndWhatTheyStarted(t *testing.T) {
 	assert.Equal(t, []string{"Kill all"}, labels(gui.KillButtons(p)), "a name's page ends no one process")
 	press(t, gui.KillButtons(p), "Kill all")
 	asked := gui.KillButtons(p)
-	assert.Equal(t, []string{"Kill 3?", "Cancel"}, labels(asked), "the question counts what it will end")
-	assert.Equal(t, asked[0].Words, []string{"Kill all", "Kill 9999?", "Cancel"},
+	// Kill all was the last button before the pause, so its question is:
+	// a Cancel to its right would be where the second press lands.
+	assert.Equal(t, []string{"Cancel", "Kill 3?"}, labels(asked), "the question counts what it will end")
+	assert.Equal(t, asked[1].Words, []string{"Kill all", "Kill 9999?", "Cancel"},
 		"the question keeps Kill all's width, so it is drawn where Kill all was")
 	assert.False(t, gone(a.Process.Pid), "one press ended a process")
 
@@ -123,4 +125,45 @@ func TestKillAllEndsSiblingsOfANameAndWhatTheyStarted(t *testing.T) {
 	assert.True(t, gone(child), "the child of one of them is still there")
 	assert.False(t, gone(os.Getpid()))
 	await("the page to say so", func() bool { return strings.HasPrefix(gui.DrawerKilled(p), core.EndAsk+" sent to 3") })
+}
+
+/*
+Spec 125 R4, on a process's page, where Kill all is left of Kill: its
+question is drawn in its place and its Cancel in Kill's, so neither moves
+under the pointer, and Kill is not offered while it waits. Cancel ends
+nothing.
+*/
+func TestKillAllOnAProcesssPageAsksInItsOwnPlace(t *testing.T) {
+	name := fmt.Sprintf("hq%d", os.Getpid()%1000000)
+	ctx, cancel := context.WithCancel(t.Context())
+	t.Cleanup(cancel)
+	cmd := exec.CommandContext(ctx, named(t, t.TempDir(), "sleep", name), "600")
+	require.NoError(t, cmd.Start())
+	go func() { _ = cmd.Wait() }()
+
+	id := fmt.Sprintf("%s/%s/%d", view.DetailCPU, name, cmd.Process.Pid)
+	src := drillSource{newDetailSource("cooler", coolerSection(), map[string]view.Detail{
+		view.DetailCPU: processes(view.DetailCPU, 3, 1),
+		id: {Section: "cooler", ID: id, Title: "CPU by process", Lines: []view.DetailLine{
+			{Name: "CPU by process > " + name, Heading: true},
+			{Name: "kill all", Value: name, Open: view.KillNameAct(name)},
+			{Name: "kill", Open: view.ActKill},
+		}},
+	})}
+	p, await := drawerPanel(t, src)
+	gui.Tap(p, "cooler", "cpu", -1)
+	await("the drawer to open", func() bool { return gui.DrawerOpen(p) })
+	gui.ChooseIn(p, 0, id)
+	await("the process's page", func() bool { return len(gui.KillButtons(p)) == 2 })
+
+	idle := gui.KillButtons(p)
+	press(t, idle, "Kill all")
+	asked := gui.KillButtons(p)
+	require.Equal(t, []string{"Kill 1?", "Cancel"}, labels(asked))
+	assert.Equal(t, idle[0].Words, asked[0].Words, "the question keeps Kill all's width")
+	assert.Equal(t, idle[1].Words, asked[1].Words, "the cancel keeps Kill's width")
+
+	press(t, asked, "Cancel")
+	assert.Equal(t, []string{"Kill all", "Kill"}, labels(gui.KillButtons(p)))
+	assert.False(t, gone(cmd.Process.Pid), "Cancel ended the process")
 }

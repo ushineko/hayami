@@ -47,6 +47,7 @@ func TestAProcesssPageOffersKillAllBesideKill(t *testing.T) {
 	assert.Equal(t, idle[0].Words, asked[0].Words, "the cancel keeps Kill all's width")
 	press(t, asked, "Cancel")
 	assert.Equal(t, []string{"Kill all", "Kill"}, labels(gui.KillButtons(p)))
+
 }
 
 // drillSource is a detail source whose IDs under a list are drills, as the

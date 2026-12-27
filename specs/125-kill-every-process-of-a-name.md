@@ -2,7 +2,21 @@
 
 **Issue**: #483
 
-## Status: INCOMPLETE
+## Status: COMPLETE
+
+## Executive Summary
+
+The drawer's Kill ends one process's tree, which leaves most of a program
+running when its processes are siblings under a launcher. A **Kill all**
+button now sits beside Kill on a process's page and alone on a name's page.
+Its first press reads the process table (`core.ProcessesNamed`) and asks
+"Kill N?". The second press ends that set and what each process started,
+through the same `endAll` and grace as Kill. The panel's own process and its
+ancestors are never in the set.
+
+A reviewer should look first at `procTable.named` in
+`internal/core/proctree.go` (the set, and what it leaves out), then at
+`killButtons` in `internal/gui/drill.go` (where each question is drawn).
 
 ## Context
 
@@ -34,10 +48,13 @@ the lists show and it works on Windows, which has no process groups.
   confirm acts on that set, so it ends what the person was shown and nothing
   that started later.
 - R4 It is two presses. The first turns the button into **Kill N?**, where N
-  is how many processes it will end. Cancel appears to its right, so the
-  pointer is over the answer, as it is for Kill (spec 065 R25). Kill is
-  not offered while Kill all waits for its answer, and Kill all is not
-  offered while Kill waits.
+  is how many processes it will end, drawn in the button's own place, so
+  the pointer is over the answer, as it is for Kill (spec 065 R25). Its
+  Cancel takes Kill's place on a process's page and goes to its left on a
+  name's page, where there is no Kill: to its right, the Cancel would take
+  Kill all's place (gap 1). Each place keeps one pinned width whatever it
+  holds. Kill is not offered while Kill all waits for its answer, and Kill
+  all is not offered while Kill waits.
 - R5 The set never holds hayami's own process or any of its ancestors. On
   Linux an ancestor is the terminal or session the panel was started from;
   ending it would end the panel too.
@@ -48,29 +65,29 @@ the lists show and it works on Windows, which has no process groups.
 
 ## Acceptance Criteria
 
-- [ ] `core.ProcessesNamed` (Linux, from `/proc`) returns every process of a
+- [x] `core.ProcessesNamed` (Linux, from `/proc`, through `core.ProcNamed`) returns every process of a
       name and its descendants, children before parents, excluding a given
       process and its ancestors; tested against a `/proc` tree under
       `t.TempDir()` that has two siblings of one name under a launcher of
       another, a child of one sibling, and the excluded process.
-- [ ] The Windows `ProcessesNamed` does the same from the process table;
+- [x] The Windows `ProcessesNamed` does the same from the process table;
       tested on the same shape with the table given to it.
-- [ ] Both sections' process and name pages carry the action, and a name
+- [x] Both sections' process and name pages carry the action, and a name
       page of `other` does not; tested in `internal/panel`.
-- [ ] On Linux, a real run ends two same-name sibling processes that are not
+- [x] On Linux, a real run ends two same-name sibling processes that are not
       each other's descendants, and the child of one: a test starts them
       and calls the GUI's kill-by-name path (`endAll` plus
       `core.ProcessesNamed`), not a mock.
-- [ ] Real window (Windows harness, `tests/window`): from the cooler's
+- [x] Real window (Windows harness, `tests/window`): from the cooler's
       processor list, Kill all on the spinner's name page shows "Kill N?",
       then ends the spinner and its child. The spinner runs under a name
       of its own for this test (see Risks).
-- [ ] Real window on Linux: a screenshot of a process page with Kill all,
+- [x] Real window on Linux: a screenshot of a process page with Kill all,
       Kill and Pause in the heading, and of the confirm, shown before this
       is called done.
-- [ ] `make lint` and `go test ./...` pass; `CGO_ENABLED=0` build of
+- [x] `make lint` and `go test ./...` pass; `CGO_ENABLED=0` build of
       `hayami-tui` unaffected.
-- [ ] README changelog under `### Unreleased`; threat model B5 updated.
+- [x] README changelog under `### Unreleased`; threat model B5 updated.
 
 ## Threat model delta
 
@@ -116,6 +133,46 @@ fynstall; the Windows VM for the window harness.
    answered. Covers R1, R4.
 3. Windows harness: `go test ./tests/window -run KillAll`. Covers R2, R3
    on Windows.
+
+## Verification
+
+- Core: `TestEveryProcessOfANameIsEndedButThePanelsOwn` and its neighbours
+  in `internal/core/proctree_test.go`; on Windows
+  `TestWinNamedIsEveryProcessOfANameButThePanelsOwn`, run by CI's Windows
+  job. Falsified by dropping the ancestor exclusion (fails) and the
+  children-first reversal (fails).
+- Panel: `internal/panel/killname_test.go`. Both sections' name and process
+  pages carry the action; `other` does not.
+- GUI on real processes (Linux):
+  `TestKillAllEndsSiblingsOfANameAndWhatTheyStarted` starts two processes
+  of a name of its own, siblings under the test, one with a child, and
+  presses Kill all and its question; all three are gone and the page says
+  "TERM sent to 3". Falsified by returning only the roots (the question
+  read "Kill 2?") and by putting the name page's Cancel back on the right
+  (fails). `TestKillAllOnAProcesssPageAsksInItsOwnPlace` holds the
+  process page's places and that Cancel ends nothing.
+- Real window, Windows VM: `TestKillAllFromTheCoolerEndsTheName` passed:
+  list, the spinner's name page with Kill all, "Cancel · Kill 2?", and the
+  spinner and its child ended. Its first two runs failed, and both are
+  under "Gaps found".
+- Real window, a second Plasma desktop, on a build of the branch: a process
+  page of two busy `hk125` processes read "Kill all · Kill · Pause"; Kill
+  all turned into "Kill 2? · Cancel"; the second press at the same spot
+  ended both, and the page said "TERM sent to 2". The desk was in use, so
+  the second desktop was used.
+
+## Gaps found
+
+1. **The name page's Cancel was where Kill all had been.** The first form
+   put Cancel to the question's right always, which on a process page is
+   Kill's place. On a name page there is no Kill, so the right-aligned row
+   put Cancel where Kill all was, and the Windows window test's second
+   press cancelled. Fixed in R4.
+2. **The window tests' first list row is now the columns' heading** (spec
+   092), which `figured` counts as a row because figures sit at its right.
+   The new test skips rows with no word at the left. The older
+   `TestAKillFromTheCoolerEndsTheTree` has the same fault, and also skips on
+   a machine whose card does not report to D3DKMT; filed as #484.
 
 ### Prod visibility
 
