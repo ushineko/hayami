@@ -71,8 +71,9 @@ func TestANamesPageIsItsProcessesThenItsPeers(t *testing.T) {
 	require.Len(t, d.Parts, 1, "a drill is one page")
 	assert.Equal(t, "Bandwidth > eth0 > browser", d.Parts[0].Title, "the trail heads the page")
 	lines := page(d)
-	assert.Equal(t, []string{"all", "pid 7", "pid 8", "peers", "192.0.2.10", "← 192.0.2.20"}, names(lines),
-		"the sum, the processes greatest first, then the peers greatest first; a client of ours is marked")
+	assert.Equal(t, []string{"all", "pid 7", "pid 8", "peers", "192.0.2.10", "← 192.0.2.20", "kill all"}, names(lines),
+		"the sum, the processes greatest first, then the peers greatest first; a client of ours is marked; "+
+			"then the offer to end the name (spec 125)")
 	assert.Equal(t, "peers/eth0/browser/7", lines[1].open)
 	assert.Equal(t, "peers/eth0/browser/8", lines[2].open)
 	assert.Equal(t, "peers/eth0/browser/@192.0.2.10", lines[4].open)
@@ -128,5 +129,7 @@ func TestANameGoneQuietIsIdleAndNotGone(t *testing.T) {
 	d, err := b.PollDetail(t.Context(), "peers/eth0/editor")
 
 	require.NoError(t, err)
-	assert.Equal(t, []string{"idle", "all"}, names(page(d)))
+	// A name gone quiet may still have processes, so its page still offers
+	// to end them (spec 125).
+	assert.Equal(t, []string{"idle", "all", "kill all"}, names(page(d)))
 }

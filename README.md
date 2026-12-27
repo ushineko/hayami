@@ -890,6 +890,18 @@ MIT. See
 
 ## Changelog
 
+### Unreleased
+
+- **Kill all** ends every process of a name (#483, spec 125). A program is
+  often several processes that are siblings under a launcher, not
+  descendants of the one drilled into, so Kill left most of a browser
+  running. The new button is beside Kill on a process's page, and on the
+  page of a name in the cooler's and the bandwidth breakdown's lists. Its
+  first press reads the process table and asks "Kill N?"; the second ends
+  those processes and what each started, TERM then KILL (on Windows, close
+  then end). The panel's own process and the terminal or session it was
+  started from are never included.
+
 ### 0.26.8 (2026-12-24)
 
 - **Fixed**: on macOS the usage section no longer says "needs a login" while

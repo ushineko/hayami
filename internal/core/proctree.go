@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -148,13 +150,46 @@ no index from a parent to its children and asking per process would walk it
 once per generation.
 */
 func ProcDescendants(root string, pid int) []int {
-	entries, err := os.ReadDir(root)
+	t, err := readProcTable(root, false)
 	if err != nil {
 		return []int{pid}
 	}
-	kids := map[int][]int{}
+	return t.tree([]int{pid}, nil)
+}
+
+/*
+ProcNamed is every process of a name and everything each of them started,
+children before parents (spec 125): what ends a program whose processes are
+siblings under a launcher, which ending one process's tree does not.
+
+The name is the one the lists give (FullProcName). self and its ancestors
+are never in it: ending the terminal or the session a panel was started from
+would end the panel.
+*/
+func ProcNamed(root, name string, self int) []int {
+	t, err := readProcTable(root, true)
+	if err != nil {
+		return nil
+	}
+	return t.named(name, self)
+}
+
+// procTable is a process table as much as a tree needs of it: each
+// process's parent and, when asked for, its name.
+type procTable struct {
+	parent map[int]int
+	name   map[int]string
+}
+
+// readProcTable reads every process's parent, and its name with names.
+func readProcTable(root string, names bool) (procTable, error) {
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return procTable{}, fmt.Errorf("reading the process table: %w", err)
+	}
+	t := procTable{parent: map[int]int{}, name: map[int]string{}}
 	for _, e := range entries {
-		child, err := strconv.Atoi(e.Name())
+		pid, err := strconv.Atoi(e.Name())
 		if err != nil {
 			continue
 		}
@@ -162,25 +197,94 @@ func ProcDescendants(root string, pid int) []int {
 		if err != nil {
 			continue
 		}
-		for _, line := range strings.Split(string(b), "\n") {
-			if !strings.HasPrefix(line, "PPid:") {
+		comm := ""
+		for line := range strings.SplitSeq(string(b), "\n") {
+			key, value, ok := strings.Cut(line, ":")
+			if !ok {
 				continue
 			}
-			if ppid, err := strconv.Atoi(strings.TrimSpace(
-				strings.TrimPrefix(line, "PPid:"))); err == nil {
-				kids[ppid] = append(kids[ppid], child)
+			value = strings.TrimSpace(value)
+			switch key {
+			case "Name":
+				comm = value
+			case "PPid":
+				if ppid, err := strconv.Atoi(value); err == nil {
+					t.parent[pid] = ppid
+				}
 			}
-			break
+		}
+		if names {
+			t.name[pid] = FullProcName(filepath.Join(root, e.Name()), comm)
 		}
 	}
-	// Breadth first for the generations, then reversed, so the deepest are
-	// signalled first and the process asked about is signalled last.
-	order := []int{pid}
+	return t, nil
+}
+
+/*
+tree is the roots and everything they started, breadth first for the
+generations and then reversed, so the deepest are signalled first and the
+roots last. A process in skip, and what it started, is left out; one reached
+twice is listed once.
+*/
+func (t procTable) tree(roots []int, skip map[int]bool) []int {
+	kids := map[int][]int{}
+	for pid, ppid := range t.parent {
+		kids[ppid] = append(kids[ppid], pid)
+	}
+	for _, k := range kids {
+		sort.Ints(k)
+	}
+	seen := map[int]bool{}
+	var order []int
+	for _, r := range roots {
+		if !seen[r] && !skip[r] {
+			seen[r] = true
+			order = append(order, r)
+		}
+	}
 	for i := 0; i < len(order); i++ {
-		order = append(order, kids[order[i]]...)
+		for _, c := range kids[order[i]] {
+			if !seen[c] && !skip[c] {
+				seen[c] = true
+				order = append(order, c)
+			}
+		}
 	}
-	for i, j := 0, len(order)-1; i < j; i, j = i+1, j-1 {
-		order[i], order[j] = order[j], order[i]
-	}
+	slices.Reverse(order)
 	return order
+}
+
+/*
+named is every process of a name and what each started, less self and its
+ancestors.
+
+The roots are the processes of the name with no process of the name above
+them, so a browser whose renderers are its own children is one tree, walked
+from the top, and not forty trees in no order.
+*/
+func (t procTable) named(name string, self int) []int {
+	skip := map[int]bool{}
+	for n := self; n > 0 && !skip[n]; n = t.parent[n] {
+		skip[n] = true
+	}
+	var roots []int
+	for pid, n := range t.name {
+		if n != name || skip[pid] {
+			continue
+		}
+		under := false
+		seen := map[int]bool{pid: true}
+		for up := t.parent[pid]; up > 0 && !seen[up]; up = t.parent[up] {
+			seen[up] = true
+			if t.name[up] == name && !skip[up] {
+				under = true
+				break
+			}
+		}
+		if !under {
+			roots = append(roots, pid)
+		}
+	}
+	sort.Ints(roots)
+	return t.tree(roots, skip)
 }

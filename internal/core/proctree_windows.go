@@ -1,6 +1,7 @@
 package core
 
 import (
+	"os"
 	"sort"
 	"unsafe"
 
@@ -80,6 +81,30 @@ func ProcessTree(pid int) []int {
 		return []int{pid}
 	}
 	return winTree(procs, pid)
+}
+
+// ProcessesNamed is every process of a name and what each started, children
+// first, less this process and its ancestors, as ProcNamed is on Linux
+// (spec 125).
+func ProcessesNamed(name string) []int {
+	procs, err := winProcesses()
+	if err != nil {
+		return nil
+	}
+	return winTable(procs).named(name, os.Getpid())
+}
+
+// winTable is the process table as a tree reads it. A parent is one only if
+// it started first (winParent), so a reused ID adopts nothing.
+func winTable(procs map[int]winProc) procTable {
+	t := procTable{parent: map[int]int{}, name: map[int]string{}}
+	for pid, p := range procs {
+		t.name[pid] = p.Name
+		if parent, ok := winParent(procs, p); ok {
+			t.parent[pid] = parent.PID
+		}
+	}
+	return t
 }
 
 // winParent is the process that started p, if it is still there: the one

@@ -169,7 +169,22 @@ const (
 	ActKill    = "!kill"
 	ActConfirm = "!kill-yes"
 	ActCancel  = "!kill-no"
+
+	// actKillName is the kill of every process of a name (spec 125). It
+	// carries the name, so it is made and read by KillNameAct and
+	// ParseKillName and not compared as the others are.
+	actKillName = "!kill-name/"
 )
+
+// KillNameAct is the action that ends every process of a name.
+func KillNameAct(name string) string { return actKillName + name }
+
+// ParseKillName is the name a kill-by-name action ends, and whether open is
+// one.
+func ParseKillName(open string) (string, bool) {
+	name, ok := strings.CutPrefix(open, actKillName)
+	return name, ok && name != ""
+}
 
 // DetailNameWidth is the width a detail line's name is cut to. A drawer is a
 // fixed number of ems wide and the widest value, two rates, takes most of it.

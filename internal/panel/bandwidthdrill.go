@@ -114,6 +114,7 @@ func drawNetDrill(raw RawDetail) view.Detail {
 		drillProcess(&d, net, procs, path.pid)
 	default:
 		drillName(&d, net, procs)
+		d.Lines = append(d.Lines, KillNameLines(path.name)...)
 	}
 	d.Note = use.Counts
 	return AsPage(d)

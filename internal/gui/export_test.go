@@ -849,3 +849,10 @@ func ToggleFill(p *Panel)                     { p.toggleFill() }
 
 // UseStore gives a panel built without settings a store to keep its layout in.
 func UseStore(p *Panel, s *config.Store) { p.opts.Store = s }
+
+// KillButtons are the open drawer's kills as the heading draws them, left of
+// the pause (spec 125), so a test can read and press them.
+func KillButtons(p *Panel) []glance.DrawerSpec { return p.killButtons(p.first()) }
+
+// DrawerKilled is what the open drawer says became of its last kill.
+func DrawerKilled(p *Panel) string { return p.first().killed }

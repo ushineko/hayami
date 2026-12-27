@@ -72,6 +72,27 @@ func TestWinTreeIgnoresAReusedParentID(t *testing.T) {
 	}
 }
 
+// Spec 125 R2, R5, on Windows: every process of a name and what each
+// started, less the panel and its ancestors; and a process whose parent ID
+// was reused by one of the name is not taken as that one's child.
+func TestWinNamedIsEveryProcessOfANameButThePanelsOwn(t *testing.T) {
+	procs := map[int]winProc{
+		10: {PID: 10, PPID: 4, Name: "launcher", Created: 100},
+		11: {PID: 11, PPID: 10, Name: "browser", Created: 110},
+		12: {PID: 12, PPID: 10, Name: "browser", Created: 120},
+		13: {PID: 13, PPID: 11, Name: "helper", Created: 130},
+		20: {PID: 20, PPID: 4, Name: "browser", Created: 200},
+		21: {PID: 21, PPID: 20, Name: "panel", Created: 210},
+		// 30's parent was an 11 that exited; this 11 started after it.
+		30: {PID: 30, PPID: 11, Name: "other", Created: 50},
+	}
+	got := winTable(procs).named("browser", 21)
+	slices.Sort(got)
+	if want := []int{11, 12, 13}; !slices.Equal(got, want) {
+		t.Errorf("named %v, want %v", got, want)
+	}
+}
+
 // TestHelperSleep is not a test: it is the child the live tests start.
 func TestHelperSleep(t *testing.T) {
 	if os.Getenv("HAYAMI_HELPER_SLEEP") == "" {

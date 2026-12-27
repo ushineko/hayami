@@ -145,7 +145,8 @@ func TestADrillPageHasTheColumnsButTheCount(t *testing.T) {
 	assert.Equal(t, []string{view.ColumnCPU, view.ColumnShare}, keys(part.Columns))
 	assert.Equal(t, "9.4 %", cell(t, part, "all", view.ColumnShare))
 	for _, l := range part.Lines {
-		if !l.Heading {
+		// A line that acts is a button, not a row (spec 125's kill all).
+		if !l.Heading && !strings.HasPrefix(l.Open, "!") {
 			assert.Len(t, l.Cells, 2, "line %q", l.Name)
 		}
 	}
