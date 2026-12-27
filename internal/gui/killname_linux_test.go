@@ -29,7 +29,7 @@ of the test binary's own name first, so ending it is ending a tree.
 func TestHelperKillName(t *testing.T) {
 	switch os.Getenv("HAYAMI_KILLNAME_HELPER") {
 	case "parent":
-		c := exec.Command(os.Getenv("HAYAMI_KILLNAME_CHILD"), "-test.run=^TestHelperKillName$") //nolint:gosec // the test binary
+		c := exec.CommandContext(t.Context(), os.Getenv("HAYAMI_KILLNAME_CHILD"), "-test.run=^TestHelperKillName$") //nolint:gosec // the test binary
 		c.Env = append(os.Environ(), "HAYAMI_KILLNAME_HELPER=sleep")
 		if err := c.Start(); err != nil {
 			t.Fatal(err)
