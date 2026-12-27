@@ -63,19 +63,19 @@ func (p *Panel) tappedRow(d *drawer, r *glance.Row) {
 	case view.ActPause:
 		p.setPaused(d, !d.paused.Load())
 	case view.ActBack:
-		d.confirming = false
+		d.confirming, d.naming = false, nil
 		p.showDetail(d, det, d.section, p.drillUp(d, d.id))
 	case view.ActKill:
-		d.confirming = true
+		d.confirming, d.naming = true, nil
 		p.renderOne(d)
 	case view.ActCancel:
-		d.confirming = false
+		d.confirming, d.naming = false, nil
 		p.renderOne(d)
 	case view.ActConfirm:
 		d.confirming = false
 		p.kill(d, d.id)
 	default:
-		d.confirming = false
+		d.confirming, d.naming = false, nil
 		// A drill is read while it is read: opening one stops the list
 		// moving under the reader, which is what they asked for by
 		// stopping on it.
@@ -120,7 +120,7 @@ func (p *Panel) setControls(d *drawer) {
 			Label: words.back,
 			Words: []string{words.back},
 			On: func() {
-				d.confirming = false
+				d.confirming, d.naming = false, nil
 				p.showDetail(d, det, d.section, up)
 			},
 		})
@@ -150,38 +150,85 @@ func (p *Panel) setControls(d *drawer) {
 	// responds but does not say so is a surface a person pokes at.
 	dr.SetHighlight(true)
 
-	// The kill is on the page about one process and nowhere else, and only
-	// while there is a process there to end.
+	dr.SetButtons(append(p.killButtons(d), pause)...)
+}
+
+/*
+killButtons are the heading's kills, left of the pause: Kill on the page
+about one process, Kill all on a page that offers its name (spec 125), and
+while one waits for its answer, that question and a Cancel.
+
+The answer is drawn where the button pressed was, so the pointer is already
+over it: Kill's in Kill's place with Cancel to its left, Kill all's in Kill
+all's place with Cancel in Kill's, or to its left where there is no Kill.
+The row is right-aligned and each
+place keeps one pinned width whatever it holds (killWords, nameWords), so a
+place does not move when what is in it changes. The other kill is not
+offered while one waits: two questions at once is one too many.
+*/
+func (p *Panel) killButtons(d *drawer) []glance.DrawerSpec {
+	name, nameable := p.killName(d)
 	if !p.killable(d) {
 		d.confirming = false
-		dr.SetButtons(pause)
+	}
+	if !nameable {
+		d.naming = nil
+	}
+	cancel := func() { d.confirming, d.naming = false, nil; p.renderOne(d) }
+	switch {
+	case d.confirming:
+		return []glance.DrawerSpec{
+			{Label: cancelLabel, On: cancel, Words: nameWords},
+			{Label: confirmLabel, Words: killWords, On: func() {
+				d.confirming = false
+				p.kill(d, d.id)
+			}},
+		}
+	case d.naming != nil:
+		pids := d.naming
+		answer := glance.DrawerSpec{Label: fmt.Sprintf(nameConfirm, len(pids)), Words: nameWords, On: func() {
+			d.naming = nil
+			p.end(d, pids)
+		}}
+		// Kill all is the last kill on a page without Kill, so its Cancel
+		// goes to its left: on its right, the Cancel would take the place
+		// Kill all was in, and the second press would land on it.
+		if !p.killable(d) {
+			return []glance.DrawerSpec{{Label: cancelLabel, On: cancel, Words: killWords}, answer}
+		}
+		return []glance.DrawerSpec{answer, {Label: cancelLabel, On: cancel, Words: killWords}}
+	}
+	var out []glance.DrawerSpec
+	if nameable {
+		out = append(out, glance.DrawerSpec{Label: killAllLabel, Words: nameWords, On: func() {
+			p.askKillName(d, name)
+		}})
+	}
+	if p.killable(d) {
+		out = append(out, glance.DrawerSpec{Label: killLabel, Words: killWords, On: func() {
+			d.confirming = true
+			p.renderOne(d)
+		}})
+	}
+	return out
+}
+
+/*
+askKillName is Kill all's first press: the processes of the name are read
+now, from the process table, and the button asks about that many. The
+confirm ends that set and no other, so what is ended is what the person was
+shown the count of (spec 125 R3). A name with nothing running says so and
+asks nothing.
+*/
+func (p *Panel) askKillName(d *drawer, name string) {
+	pids := core.ProcessesNamed(name)
+	if len(pids) == 0 {
+		d.killed = "no " + name + " running"
+		p.renderOne(d)
 		return
 	}
-	if d.confirming {
-		dr.SetButtons(
-			glance.DrawerSpec{
-				Label: cancelLabel,
-				On:    func() { d.confirming = false; p.renderOne(d) },
-				Words: []string{cancelLabel},
-			},
-			glance.DrawerSpec{
-				Label: confirmLabel,
-				On: func() {
-					d.confirming = false
-					p.kill(d, d.id)
-				},
-				Words: []string{killLabel, confirmLabel},
-			},
-			pause)
-		return
-	}
-	dr.SetButtons(
-		glance.DrawerSpec{
-			Label: killLabel,
-			On:    func() { d.confirming = true; p.renderOne(d) },
-			Words: []string{killLabel, confirmLabel},
-		},
-		pause)
+	d.confirming, d.naming = false, pids
+	p.renderOne(d)
 }
 
 // drillUp asks the section where its way out leads, and stays put for a
@@ -210,6 +257,17 @@ func (p *Panel) killable(d *drawer) bool {
 	return false
 }
 
+// killName is the name the open page offers to end every process of, as the
+// section says by carrying the action (spec 125).
+func (p *Panel) killName(d *drawer) (string, bool) {
+	for _, l := range panel.DrillLines(d.detail) {
+		if name, ok := view.ParseKillName(l.Open); ok {
+			return name, true
+		}
+	}
+	return "", false
+}
+
 /*
 kill ends the process a drill-down is about, and everything it started:
 SIGTERM to the tree, and SIGKILL after killGrace to whatever is still there.
@@ -228,7 +286,15 @@ func (p *Panel) kill(d *drawer, id string) {
 	if !ok {
 		return
 	}
-	pids := core.ProcessTree(pid)
+	p.end(d, core.ProcessTree(pid))
+}
+
+/*
+end asks the processes to end, children first as they are given, and makes
+whatever is still there after killGrace end, saying on the page what became
+of each step. It is the kill's and Kill all's alike.
+*/
+func (p *Panel) end(d *drawer, pids []int) {
 	sent, refused, err := endAll(pids, false)
 	if err != nil {
 		// A machine where this is not done yet says so, rather than
@@ -295,7 +361,7 @@ func (p *Panel) decorate(drawer *drawer, d view.Detail) view.Detail {
 			// The kill is a button in the heading. The section still says
 			// it is available by carrying the line, which killable reads;
 			// drawing it as a row as well would offer it twice.
-			if l.Open == view.ActKill {
+			if _, byName := view.ParseKillName(l.Open); byName || l.Open == view.ActKill {
 				continue
 			}
 			out = append(out, l)
@@ -349,6 +415,18 @@ const (
 	killLabel    = "Kill"
 	confirmLabel = "Confirm?"
 	cancelLabel  = "Cancel"
+	killAllLabel = "Kill all"
+	// nameConfirm is Kill all's question, with the count of what it ends.
+	nameConfirm = "Kill %d?"
+)
+
+// killWords and nameWords are the widths of the heading's two kill places:
+// Kill's, which holds Kill, its question or a Cancel, and Kill all's, which
+// holds Kill all, its question or a Cancel. A place keeps its width whatever
+// it holds, so an answer is drawn where its question was.
+var (
+	killWords = []string{killLabel, confirmLabel, cancelLabel}
+	nameWords = []string{killAllLabel, fmt.Sprintf(nameConfirm, 9999), cancelLabel}
 )
 
 // buttonWords are the drawer's glyph-carrying labels, for the face the

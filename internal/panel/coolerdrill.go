@@ -118,6 +118,7 @@ func drawCoolerName(raw RawDetail) view.Detail {
 		}
 		d.Lines = append(d.Lines, line)
 	}
+	d.Lines = append(d.Lines, KillNameLines(list.Name)...)
 	return AsPage(d)
 }
 

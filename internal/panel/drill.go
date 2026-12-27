@@ -79,9 +79,10 @@ The same page whatever list it was reached from. What a process is doing to
 the processor, the card, the memory or the network is the line above these,
 which the section puts there; everything below is the process itself.
 
-A process that is no longer there says so and offers nothing: the kill is
-carried as a line the shells read (view.ActKill) and draw as they choose,
-and a page about a process that has gone does not carry it.
+A process that is no longer there says so and offers nothing: the kill and
+the kill of its name are carried as lines the shells read (view.ActKill,
+view.KillNameAct) and draw as they choose, and a page about a process that
+has gone carries neither.
 */
 func ProcessLines(p RawProc) []view.DetailLine {
 	if p.Gone {
@@ -103,9 +104,24 @@ func ProcessLines(p RawProc) []view.DetailLine {
 			out = append(out, view.DetailLine{Name: "  " + c.String()})
 		}
 	}
+	out = append(out, KillNameLines(p.Name)...)
 	return append(out, view.DetailLine{
 		Name: "kill", Value: core.EndAsk + ", then " + core.EndForce, Open: view.ActKill,
 	})
+}
+
+/*
+KillNameLines are the offer to end every process of a name (spec 125): the
+processes of a program are often siblings under a launcher, which the kill
+of one process's tree does not reach. Carried as a line the shells read, as
+the kill is; nothing for the line of what could not be attributed, which is
+not a program.
+*/
+func KillNameLines(name string) []view.DetailLine {
+	if name == "" || name == view.OtherProcesses {
+		return nil
+	}
+	return []view.DetailLine{{Name: "kill all", Value: name, Open: view.KillNameAct(name)}}
 }
 
 /*

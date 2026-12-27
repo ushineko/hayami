@@ -107,6 +107,9 @@ type drawer struct {
 	paused     atomic.Bool
 	confirming bool
 	killed     string
+	// naming is the processes Kill all will end, read at its first press,
+	// while it waits for its second; nil otherwise (spec 125).
+	naming []int
 
 	// vpn is the presses on a VPN's rows.
 	vpn vpnPresses

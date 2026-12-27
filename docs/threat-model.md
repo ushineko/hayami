@@ -559,6 +559,14 @@ something else between hayami reading it and acting on it.
   behind two presses, and counts what was refused rather than claiming
   (`endAll`, `internal/gui/kill_unix.go`; `internal/gui/kill_windows.go`).
   The kernel refuses another account's processes.
+- Kill all (spec 125) signals the processes of a name, found in the process
+  table at its first press, so a program can join the set by taking the
+  name. It can only do so as this account, which could already end the
+  panel's processes, and the confirm shows the count before anything is
+  sent. Another account's processes of the name are refused and counted.
+  The panel's own process and its ancestors are never in the set
+  (`core.ProcNamed`), so the terminal or session it runs in is not ended
+  with it. The set ended is the one counted, not a second reading.
 - The KWin script is written to a new file with mode `0600` before KWin is
   told its path (`writeScript`, `internal/desktop/script.go`). The scripts
   that stay loaded, the position watch and the hold scripts (an edge for the
