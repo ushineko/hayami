@@ -19,17 +19,45 @@ import (
 	"github.com/ushineko/hayami/internal/view"
 )
 
-// named copies a program to a name of the test's own, so the processes it
-// starts are the only ones of that name on the machine.
-func named(t *testing.T, dir, program, name string) string {
+/*
+TestHelperKillName is not a test: it is the process the kill-by-name tests
+end, this test binary run again under a name of the test's own. Not a copy
+of sleep or sh: where coreutils is one program that picks its tool by its
+own name, a copy under another name runs nothing. "parent" starts a child
+of the test binary's own name first, so ending it is ending a tree.
+*/
+func TestHelperKillName(t *testing.T) {
+	switch os.Getenv("HAYAMI_KILLNAME_HELPER") {
+	case "parent":
+		c := exec.Command(os.Getenv("HAYAMI_KILLNAME_CHILD"), "-test.run=^TestHelperKillName$") //nolint:gosec // the test binary
+		c.Env = append(os.Environ(), "HAYAMI_KILLNAME_HELPER=sleep")
+		if err := c.Start(); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(10 * time.Minute)
+	case "sleep":
+		time.Sleep(10 * time.Minute)
+	default:
+		t.Skip("only run as a child")
+	}
+}
+
+// named copies this test binary to a name of the test's own, so the
+// processes it starts are the only ones of that name on the machine.
+func named(t *testing.T, name string) string {
 	t.Helper()
-	src, err := exec.LookPath(program)
+	b, err := os.ReadFile(os.Args[0])
 	require.NoError(t, err)
-	b, err := os.ReadFile(src) //nolint:gosec // a system program the test runs
-	require.NoError(t, err)
-	path := filepath.Join(dir, name)
+	path := filepath.Join(t.TempDir(), name)
 	require.NoError(t, os.WriteFile(path, b, 0o700)) //nolint:gosec // a program to run
 	return path
+}
+
+// helper runs the program as TestHelperKillName in the mode given.
+func helper(ctx context.Context, program, mode string) *exec.Cmd {
+	c := exec.CommandContext(ctx, program, "-test.run=^TestHelperKillName$")
+	c.Env = append(os.Environ(), "HAYAMI_KILLNAME_HELPER="+mode, "HAYAMI_KILLNAME_CHILD="+os.Args[0])
+	return c
 }
 
 // gone reports whether a process is no longer there, a zombie counted as gone.
@@ -51,15 +79,13 @@ second press, and says so; the process this test is, whose page it is not,
 is left alone.
 */
 func TestKillAllEndsSiblingsOfANameAndWhatTheyStarted(t *testing.T) {
-	dir := t.TempDir()
 	name := fmt.Sprintf("hk%d", os.Getpid()%1000000)
-	sleeper := named(t, dir, "sleep", name)
-	shell := named(t, t.TempDir(), "sh", name)
+	program := named(t, name)
 
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
-	a := exec.CommandContext(ctx, sleeper, "600")
-	b := exec.CommandContext(ctx, shell, "-c", "sleep 600 & wait")
+	a := helper(ctx, program, "sleep")
+	b := helper(ctx, program, "parent")
 	require.NoError(t, a.Start())
 	require.NoError(t, b.Start())
 	done := map[int]chan struct{}{}
@@ -73,17 +99,14 @@ func TestKillAllEndsSiblingsOfANameAndWhatTheyStarted(t *testing.T) {
 	deadline := time.Now().Add(5 * time.Second)
 	for child == 0 && time.Now().Before(deadline) {
 		for _, c := range core.ProcessChildren(b.Process.Pid) {
-			if c.Name == "sleep" {
-				child = c.PID
-			}
+			child = c.PID
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	require.NotZero(t, child, "the shell started no child")
+	require.NotZero(t, child, "the parent started no child")
 	t.Cleanup(func() { _ = syscall.Kill(child, syscall.SIGKILL) })
-	if got := core.ProcessInfo(b.Process.Pid).Name; got != name {
-		t.Skipf("the shell is named %q here, not %q", got, name)
-	}
+	require.Equal(t, name, core.ProcessInfo(b.Process.Pid).Name)
+	require.NotEqual(t, name, core.ProcessInfo(child).Name, "the child is of another name")
 
 	id := view.DetailCPU + "/" + name
 	src := drillSource{newDetailSource("cooler", coolerSection(), map[string]view.Detail{
@@ -137,7 +160,7 @@ func TestKillAllOnAProcesssPageAsksInItsOwnPlace(t *testing.T) {
 	name := fmt.Sprintf("hq%d", os.Getpid()%1000000)
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
-	cmd := exec.CommandContext(ctx, named(t, t.TempDir(), "sleep", name), "600")
+	cmd := helper(ctx, named(t, name), "sleep")
 	require.NoError(t, cmd.Start())
 	go func() { _ = cmd.Wait() }()
 
