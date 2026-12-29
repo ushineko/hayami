@@ -1,6 +1,6 @@
 # hayami (早見)
 
-**Version**: 0.27.0
+**Version**: 0.28.0
 
 *a chart you read at a glance*
 
@@ -890,7 +890,7 @@ MIT. See
 
 ## Changelog
 
-### Unreleased
+### 0.28.0 (2026-12-28)
 
 - **Google Antigravity usage** beside Claude Code and Codex (#487, spec 126).
   When `agy` is on `PATH`, hayami reads `agy usage --json` behind the shared
