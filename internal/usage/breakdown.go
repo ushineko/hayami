@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -42,6 +43,8 @@ type Limit struct {
 	ResetsAt time.Time
 	Severity string
 	Amount   string
+	// Group names the quota pool inside a multi-group payload (spec 126).
+	Group string
 }
 
 // Share is one part of a whole, as a fraction of it.
@@ -307,4 +310,77 @@ func credits(raw json.RawMessage) string {
 		return "none"
 	}
 	return ""
+}
+
+// AntigravityBreakdown reads the breakdown out of a normalised Antigravity
+// payload (spec 126). Each limit carries its group's short ID so the drawer
+// can scope a breakdown to one visual account ("AG gemini", "AG 3p").
+func AntigravityBreakdown(_ time.Time, data json.RawMessage) (Breakdown, error) {
+	var out Breakdown
+	if len(data) == 0 {
+		return out, nil
+	}
+	p := keys(data)
+	if p == nil {
+		return out, fmt.Errorf("reading the Antigravity usage payload: %w", errNotAnObject)
+	}
+
+	var groups []antigravityGroup
+	if !part(p, "groups", &groups) {
+		return out, nil
+	}
+	seenGroups := map[string]bool{}
+	for _, g := range groups {
+		if len(seenGroups) >= maxAntigravityGroups {
+			break
+		}
+		id := cleanGroupID(g.ID)
+		if id == "" || seenGroups[id] {
+			continue
+		}
+		type ranked struct {
+			limit Limit
+			span  time.Duration
+		}
+		var items []ranked
+		for _, b := range g.Buckets {
+			if len(items) >= maxAntigravityBuckets {
+				break
+			}
+			if b.Utilization == nil {
+				continue
+			}
+			name, span := antigravityWindow(b.Window)
+			if name == "" {
+				continue
+			}
+			items = append(items, ranked{
+				limit: Limit{
+					Name:     name,
+					Fraction: clampFraction(*b.Utilization / 100),
+					ResetsAt: isoTime(b.ResetsAt),
+					Group:    id,
+				},
+				span: span,
+			})
+		}
+		if len(items) == 0 {
+			continue
+		}
+		seenGroups[id] = true
+		sort.SliceStable(items, func(i, j int) bool {
+			a, b := items[i].span, items[j].span
+			if a == b || a == 0 {
+				return false
+			}
+			if b == 0 {
+				return true
+			}
+			return a < b
+		})
+		for _, it := range items {
+			out.Limits = append(out.Limits, it.limit)
+		}
+	}
+	return out, nil
 }

@@ -46,6 +46,9 @@ var providers = []Spec{
 	{Name: ProviderCodex, Display: "Codex", Short: ShortCodex,
 		Decode:    func(_ time.Time, data json.RawMessage) ([]Window, error) { return Codex(data) },
 		Breakdown: CodexBreakdown},
+	{Name: ProviderAntigravity, Display: "Antigravity", Short: ShortAntigravity,
+		Decode:    func(_ time.Time, data json.RawMessage) ([]Window, error) { return Antigravity(data) },
+		Breakdown: AntigravityBreakdown},
 }
 
 // Providers are every provider the cache holds, default first.
@@ -77,11 +80,18 @@ func Decode(now time.Time, a Account, data json.RawMessage) ([]Window, error) {
 	return Lookup(a.Provider).Decode(now, data)
 }
 
-// Displays are the providers' names joined for a sentence: "Claude or Codex".
+// Displays are the providers' names joined for a sentence: "Claude, Codex or Antigravity".
 func Displays() string {
 	names := make([]string, len(providers))
 	for i, p := range providers {
 		names[i] = p.Display
 	}
-	return strings.Join(names, " or ")
+	switch len(names) {
+	case 0:
+		return ""
+	case 1:
+		return names[0]
+	default:
+		return strings.Join(names[:len(names)-1], ", ") + " or " + names[len(names)-1]
+	}
 }

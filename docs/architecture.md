@@ -30,7 +30,7 @@ layers, in one direction:
 |---|---|---|---|
 | Devices | [sanshoku](https://github.com/ushineko/sanshoku), a separate module | Every device protocol, every device node (hidraw, Windows HID, BlueZ, L2CAP, hwmon), vendor IDs, report IDs, which devices a driver supports and on which platform | Formats, colours, wording for the panel |
 | Readers | `internal/core` | Facts the operating system or another program gives: byte counters, processor load, the graphics card through OS APIs, LibreHardwareMonitor, Wi-Fi link state. Plain Go values, no toolkit | Drawing, status colours, panel wording |
-| Usage | `internal/usage`, `internal/claude`, `internal/codex` | The usage cache shared with the Python tools, OAuth refresh, the providers' APIs | Anything about devices |
+| Usage | `internal/usage`, `internal/claude`, `internal/codex`, `internal/antigravity` | The usage cache shared with the Python tools, OAuth refresh, the providers' APIs | Anything about devices |
 | Sources | `internal/panel` | Polling: which readers a section asks, how often, what it remembers between polls (trails, held devices, the last good reading), and turning readings and absences into a `view.Section` | Platform build tags, device protocols, toolkit calls |
 | View | `internal/view` | The section vocabulary (`Section`, `Row`, `Cell`, `Meter`, `Trail`, `Reason`, `Status`), fixed-width formatting, thresholds, the text arrangements | Imports from any other hayami package; any toolkit |
 | Shells | `internal/gui`, `internal/tui`, `internal/cli` | Arranging sections on a surface: the Fyne window, the Bubble Tea pane, `doctor`, `readings` | Deciding what a section says |
@@ -217,9 +217,9 @@ adds a table, not a ladder.
 - **No subprocess reads a device.** The one subprocess that reads one is
   `nvidia-smi`, for an NVIDIA card on Linux, where the driver offers no
   kernel interface. On Windows it is only the fallback behind D3DKMT. The
-  others ask a tool for a credential: `codex` for its usage, and `gh` and
-  `glab` for a forge's key (spec 102), each with fixed arguments and a
-  timeout.
+  others ask a tool for a credential or its own login: `codex` and `agy` for
+  their usage, and `gh` and `glab` for a forge's key (spec 102, spec 126),
+  each with fixed arguments and a timeout.
 - **Network:** the usage providers' APIs, LibreHardwareMonitor's `data.json`
   over loopback, and the forges a person switched on in the Development
   drawer (spec 102): `api.github.com` and the GitLab host they name, read

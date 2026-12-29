@@ -26,12 +26,13 @@ import (
 // that is the point; renaming it would be leaving the cache, not joining it.
 const DirName = "claude-usage-widget"
 
-// ProviderClaude and ProviderCodex are the two providers the cache holds.
-// Claude is the default and has no suffix, which is what keeps every filename
-// that already exists on a machine.
+// ProviderClaude, ProviderCodex and ProviderAntigravity are the providers the
+// cache holds. Claude is the default and has no suffix, which is what keeps
+// every filename that already exists on a machine.
 const (
-	ProviderClaude = "claude"
-	ProviderCodex  = "codex"
+	ProviderClaude      = "claude"
+	ProviderCodex       = "codex"
+	ProviderAntigravity = "antigravity"
 )
 
 // Dir is the cache directory, resolved the way the Python resolves it on each

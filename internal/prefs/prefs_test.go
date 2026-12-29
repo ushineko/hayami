@@ -464,3 +464,26 @@ func TestDockIsOfferedOnlyWhereTheDesktopCan(t *testing.T) {
 		assert.Equal(t, config.DockRight, s.Config().Dock)
 	}
 }
+
+// Spec 126 R6. The Development settings offer Antigravity's third-party quota
+// pool, unchecked by default, and tapping it saves AntigravityThirdParty.
+func TestAntigravityThirdPartyToggleIsOffByDefaultAndSaves(t *testing.T) {
+	testenv.Config(t, t.TempDir())
+	a := test.NewApp()
+	t.Cleanup(a.Quit)
+	s := store(t, "")
+	w := prefs.New(a, prefs.Options{SettingsPath: shellSettings(t), Store: s})
+	w.Shell().Select("Sections")
+
+	var check *widget.Check
+	for _, o := range test.LaidOutObjects(w.Shell().Window.Content()) {
+		if c, ok := o.(*widget.Check); ok && c.Text == prefs.DevAntigravityThirdPartyLabel {
+			check = c
+		}
+	}
+	require.NotNil(t, check, "Antigravity third-party checkbox is missing from Sections")
+	assert.False(t, check.Checked, "AG 3p must be disabled by default")
+
+	test.Tap(check)
+	assert.True(t, config.Usage.Get(s.Config()).AntigravityThirdParty)
+}

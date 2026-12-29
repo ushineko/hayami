@@ -43,7 +43,7 @@ section is not polled at all.
 | Peripherals | Battery level and charging state of mice, keyboards, headsets and game controllers, a cell per kind of device | [sanshoku](https://github.com/ushineko/sanshoku): Logitech HID++ (including devices behind a receiver), Razer (including the Basilisk Ultimate on its dongle or its cable), SteelSeries, the AULA F75 through its 2.4 GHz receiver, the DualSense over USB or Bluetooth, Bluetooth headsets and other devices through BlueZ on Linux and Windows' own Bluetooth battery level on Windows, AirPods on Linux |
 | Network | Download and upload rate and totals per interface, with a two-minute trend. A Wi-Fi interface also shows its signal, band, channel and link rate | `/proc/net/dev` and nl80211 on Linux; the interface table and the WLAN service on Windows. The network's name is never read |
 | Hardware | Processor and graphics card load and temperature, the memory in use, and a liquid cooler's coolant temperature, fan and pump speeds, with a five-minute trend | hwmon by label, `/proc/stat`, `/proc/meminfo` and the NZXT Kraken's status report on Linux; on Windows, the system's load counters, `GlobalMemoryStatusEx`, D3DKMT and the `GPU Engine` counters, and the sensor helper (PawnIO) or LibreHardwareMonitor for the processor's temperature. `nvidia-smi` only for what those leave out |
-| Development | One meter per account with the percentage used and when it resets, `CC` for Claude Code and `CX` for Codex. Its drawer adds, once switched on in Preferences, two weeks of your GitHub and GitLab activity, a day per cell, and each day's pull requests, merge requests, issues and pushes by repository | The Anthropic OAuth API and the Codex app-server, through a cache shared with the Python tools. GitHub's GraphQL API with `gh`'s sign-in, and a GitLab host's API with `GITLAB_TOKEN` from `~/.secrets.env` or `glab`'s, or keys given in Preferences |
+| Development | One meter per account with the percentage used and when it resets, `CC` for Claude Code, `CX` for Codex and `AG` for Google Antigravity (`AG gemini`, plus optional `AG 3p` for third-party models switched on in Preferences). Its drawer adds, once switched on in Preferences, two weeks of your GitHub and GitLab activity, a day per cell, and each day's pull requests, merge requests, issues and pushes by repository | The Anthropic OAuth API, the Codex app-server and `agy usage --json`, through a cache shared with the Python tools. GitHub's GraphQL API with `gh`'s sign-in, and a GitLab host's API with `GITLAB_TOKEN` from `~/.secrets.env` or `glab`'s, or keys given in Preferences |
 
 The sections can be laid out three ways, in either panel:
 
@@ -889,6 +889,17 @@ MIT. See
 [LICENSE](https://github.com/ushineko/hayami/blob/main/LICENSE).
 
 ## Changelog
+
+### Unreleased
+
+- **Google Antigravity usage** beside Claude Code and Codex (#487, spec 126).
+  When `agy` is on `PATH`, hayami reads `agy usage --json` behind the shared
+  usage cache's two-minute gate (`usage-antigravity.json`), using `agy`'s own
+  Google sign-in and reading no credential. `AG gemini` is shown by default;
+  Antigravity's third-party model pool (`AG 3p`, Claude and GPT models run
+  through `agy`) is off by default and can be switched on under
+  `sectionSettings.usage.antigravityThirdParty` or in Preferences, Sections,
+  updating the panel live from the existing cache.
 
 ### 0.27.0 (2026-12-26)
 

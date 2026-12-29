@@ -17,10 +17,11 @@ import (
 
 // The Development section's switches, as the checks say them.
 const (
-	DevAILabel     = "AI usage"
-	DevGitHubLabel = "GitHub"
-	DevGitLabLabel = "GitLab"
-	DevApplyHost   = "Apply"
+	DevAILabel                    = "AI usage"
+	DevGitHubLabel                = "GitHub"
+	DevGitLabLabel                = "GitLab"
+	DevAntigravityThirdPartyLabel = "Antigravity third-party quota (AG 3p)"
+	DevApplyHost                  = "Apply"
 )
 
 /*
@@ -50,6 +51,10 @@ func (w *Window) buildDevelopment(_ *shell.Shell) fyne.CanvasObject {
 	github.Checked = u.GitHub
 	gitlab := widget.NewCheck(DevGitLabLabel, func(on bool) { change(func(u *config.UsageSettings) { u.GitLab = on }) })
 	gitlab.Checked = u.GitLab
+	ag3p := widget.NewCheck(DevAntigravityThirdPartyLabel, func(on bool) {
+		change(func(u *config.UsageSettings) { u.AntigravityThirdParty = on })
+	})
+	ag3p.Checked = u.AntigravityThirdParty
 
 	// The host is taken when it is finished -- Enter, or Apply -- and not at
 	// each key: a host half typed is another host, and the key would be sent
@@ -84,6 +89,7 @@ func (w *Window) buildDevelopment(_ *shell.Shell) fyne.CanvasObject {
 			"your activity, a day per cell; each is read only while the drawer shows it, and "+
 			"only once switched on here."),
 		container.NewHBox(ai, github, gitlab),
+		ag3p,
 		form,
 	)
 }

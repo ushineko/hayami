@@ -322,6 +322,12 @@ providers' APIs are reached over TLS.
   neither spends a token Claude Code may hold nor has every viewer say "needs
   a login" for a login that is fine.
 
+- Antigravity usage (spec 126) reads no credential: hayami runs `agy usage
+  --json`, which uses `agy`'s own Google sign-in, and caches only normalised
+  quota groups, percentages and reset times in `usage-antigravity.json`
+  (`0600`) behind the same non-blocking `flock` and two-minute gate.
+  `conversation_id`, plain-text `response`, token counts and prose descriptions
+  are stripped before writing (`Normalise`, `internal/antigravity/normalise.go`).
 - The forges' keys (spec 102) are found only when a person has switched a
   forge on, and held for one reading (`internal/forge/creds.go`). gh and
   glab are asked with fixed arguments and a five-second timeout, and their
@@ -474,10 +480,12 @@ the settings, which are the user's own; hayami then fetches that URL.
   (`FuzzParseNetDev`), the helper's stream in both versions, with its
   bounds checked as a property (`FuzzHelperStream`), `sock_diag` replies
   (`FuzzParseInetDiag`), LibreHardwareMonitor's tree and values
-  (`FuzzLHMTree`, `FuzzParseLHMValue`), the Claude and Codex payloads and
-  breakdowns (`FuzzClaudePayload`, `FuzzCodexPayload`), the shared cache
-  file (`FuzzCacheFile`), Codex's reply (`FuzzNormalise`), the page files'
-  answer (`FuzzPageFiles`), the processor table (`FuzzParseProcessorTimes`), the card's answer
+  (`FuzzLHMTree`, `FuzzParseLHMValue`), the Claude, Codex and Antigravity
+  payloads and breakdowns (`FuzzClaudePayload`, `FuzzCodexPayload`,
+  `FuzzAntigravityPayload`), the shared cache file (`FuzzCacheFile`), Codex's
+  and Antigravity's replies (`FuzzNormalise` in `internal/codex` and
+  `internal/antigravity`), the page files' answer (`FuzzPageFiles`), the
+  processor table (`FuzzParseProcessorTimes`), the card's answer
   (`FuzzParseSMICard`), the disks and a process's IO (`FuzzParseDiskStats`,
   `FuzzParseProcIO`, `FuzzParsePressure`), the
   load average (`FuzzParseLoadAvg`) and the settings file (`FuzzSettingsFile`).
@@ -628,6 +636,15 @@ something else between hayami reading it and acting on it.
   up to six to GitLab for a merge request or one per push of the day. It runs `gh auth
   token` and `glab config get token` for a key, from the user's `PATH`, as
   the user, with constant arguments and a timeout, never through a shell.
+- hayami runs `agy usage --json` (`internal/antigravity/antigravity.go`, spec
+  126) when `agy` is on the user's `PATH`, as the user, with constant
+  arguments, a 15-second timeout, process-group isolation and `WaitDelay`
+  teardown, a 1 MiB bounded stdout collector that cancels on overflow, no
+  shell, and null stderr. `agy` contacts Google's Antigravity service on its
+  own login; hayami reads no Antigravity credential. `usage.Antigravity` and
+  `usage.AntigravityBreakdown` enforce the same group/bucket/ID bounds and
+  sanitisation when decoding `usage-antigravity.json` directly from the shared
+  cache.
 - hayami runs one program to read: `nvidia-smi`, with a timeout
   (`internal/core/processors.go`, `internal/core/gpuprocs.go`,
   `internal/core/card.go`), found on the user's `PATH`, as the user, with

@@ -497,6 +497,10 @@ func (p *Panel) Apply(c config.Config) {
 		panel.ApplySettings(s, c)
 		if u, ok := s.(*panel.Usage); ok {
 			p.rereadDrawers(u)
+			select {
+			case p.wake[u.Key()] <- struct{}{}:
+			default:
+			}
 		}
 	}
 }
@@ -611,16 +615,17 @@ func (p *Panel) Draw(key string, sec view.Section, drawn bool) {
 	// drawCells.
 	p.drawCells(c, sec.Cells, sec.Dimmed())
 
-	// A meter the card was not built with cannot be added now: the library
-	// takes objects at build time and a card rebuilt on a poll would reflow
-	// the window several times a minute. A section that gains a meter after
-	// the window is up is a restart, and the only thing that does that today
-	// is an account appearing, which is rare enough to live with. It is in
-	// the spec's gaps.
+	// Meters follow the reading dynamically: toggling a provider group in
+	// Preferences or discovering a new account adds meters through Card.Add
+	// and hides surplus ones so the window updates live without a restart
+	// (spec 126).
 	for i, m := range sec.Meters {
 		if i >= len(c.meters) {
-			break
+			meter := glance.NewMeter(m.Name(), MeterLabelWidth)
+			c.meters = append(c.meters, meter)
+			c.card.Add(meter)
 		}
+		c.meters[i].Object().Show()
 		c.meters[i].SetLabel(m.Name())
 
 		// The figures go in the slots rather than into one caption. A row
@@ -630,6 +635,9 @@ func (p *Panel) Draw(key string, sec view.Section, drawn bool) {
 		c.meters[i].Set(m.Fraction, m.Caption, status(m.Status))
 		c.meters[i].SetTrailing(m.Reset)
 		c.meters[i].SetStats(m.StatsLeft, m.StatsRight)
+	}
+	for i := len(sec.Meters); i < len(c.meters); i++ {
+		c.meters[i].Object().Hide()
 	}
 
 	// The plot is given the whole series rather than the newest sample: the

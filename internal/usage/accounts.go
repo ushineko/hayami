@@ -20,16 +20,17 @@ type Account struct {
 	Name string
 }
 
-// ShortClaude and ShortCodex are the provider shorthands every meter label
-// leads with.
+// ShortClaude, ShortCodex and ShortAntigravity are the provider shorthands
+// every meter label leads with.
 //
 // Two letters each, so a column of accounts reads as a column of providers
-// before it reads as names: "CC max", "CC work", "CX" line up where "max",
-// "work" and "Codex" were three different shapes. CC is Claude Code's own
-// abbreviation; CX is the one Codex goes by.
+// before it reads as names: "CC max", "CC work", "CX", "AG gemini" line up
+// where "max", "work" and "Codex" were different shapes. CC is Claude Code's
+// own abbreviation; CX is the one Codex goes by; AG is Antigravity's.
 const (
-	ShortClaude = "CC"
-	ShortCodex  = "CX"
+	ShortClaude      = "CC"
+	ShortCodex       = "CX"
+	ShortAntigravity = "AG"
 )
 
 // Label is what a caption calls the account: the provider's shorthand, then
@@ -158,7 +159,7 @@ func account(suffix string) Account {
 		if p.Name == DefaultProvider {
 			continue
 		}
-		if rest, ok := strings.CutPrefix(suffix, "-"+p.Name); ok {
+		if rest, ok := strings.CutPrefix(suffix, "-"+p.Name); ok && (rest == "" || (strings.HasPrefix(rest, "-") && len(rest) > 1)) {
 			return Account{Provider: p.Name, Name: strings.TrimPrefix(rest, "-")}
 		}
 	}

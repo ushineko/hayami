@@ -200,7 +200,9 @@ func TestEachMissingCodexKeyLeavesItsLinesOut(t *testing.T) {
 // An empty payload is an empty breakdown; one that is not an object at all
 // is an error, as it is for the windows.
 func TestAPayloadThatIsNotAnObjectIsAnError(t *testing.T) {
-	for _, decode := range []func(time.Time, json.RawMessage) (usage.Breakdown, error){usage.ClaudeBreakdown, usage.CodexBreakdown} {
+	for _, decode := range []func(time.Time, json.RawMessage) (usage.Breakdown, error){
+		usage.ClaudeBreakdown, usage.CodexBreakdown, usage.AntigravityBreakdown,
+	} {
 		b, err := decode(time.Now(), nil)
 		require.NoError(t, err)
 		assert.Empty(t, b.Limits)
@@ -266,4 +268,21 @@ func TestASpendThatIsOnIsALimitInTheBreakdown(t *testing.T) {
 		Severity: "normal", Amount: "$42.00 of $100.00",
 	}, b.Limits[0])
 	assert.Empty(t, b.Facts, "the spend is the bar, not a line under it as well")
+}
+
+func TestAntigravitysBreakdownIsItsGroupLimits(t *testing.T) {
+	b, err := usage.AntigravityBreakdown(time.Now(), json.RawMessage(antigravityPayload))
+	require.NoError(t, err)
+
+	require.Len(t, b.Limits, 4)
+	assert.Equal(t, "gemini", b.Limits[0].Group)
+	assert.Equal(t, "5h", b.Limits[0].Name)
+	assert.InDelta(t, 0.40, b.Limits[0].Fraction, 1e-6)
+	assert.Equal(t, "gemini", b.Limits[1].Group)
+	assert.Equal(t, "7d", b.Limits[1].Name)
+	assert.Equal(t, "3p", b.Limits[2].Group)
+	assert.Equal(t, "5h", b.Limits[2].Name)
+	assert.Equal(t, "3p", b.Limits[3].Group)
+	assert.Equal(t, "7d", b.Limits[3].Name)
+	assert.True(t, b.Limits[3].ResetsAt.IsZero())
 }
