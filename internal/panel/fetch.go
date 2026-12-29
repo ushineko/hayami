@@ -6,6 +6,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/ushineko/hayami/internal/antigravity"
 	"github.com/ushineko/hayami/internal/claude"
 	"github.com/ushineko/hayami/internal/codex"
 	"github.com/ushineko/hayami/internal/usage"
@@ -98,6 +99,22 @@ func fetchCodex(ctx context.Context) usage.Fetch {
 			return nil, 0, err
 		}
 		body, err := codex.Normalise(raw)
+		if err != nil {
+			return nil, 0, err
+		}
+		return body, 0, nil
+	}
+}
+
+// fetchAntigravity asks `agy usage --json`, and reshapes the reply into what
+// the cache holds (spec 126).
+func fetchAntigravity(ctx context.Context) usage.Fetch {
+	return func() (json.RawMessage, time.Duration, error) {
+		raw, err := antigravity.Usage(ctx)
+		if err != nil {
+			return nil, 0, err
+		}
+		body, err := antigravity.Normalise(raw)
 		if err != nil {
 			return nil, 0, err
 		}

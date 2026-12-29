@@ -39,6 +39,28 @@ const codexPayload = `{
   "individual_limit": {"utilization": 33.0, "resets_at": 1790812800, "used": "400.5", "limit": "1200"}
 }`
 
+const antigravityPayload = `{
+  "provider": "antigravity",
+  "groups": [
+    {
+      "id": "gemini",
+      "name": "Gemini Models",
+      "buckets": [
+        {"window": "weekly", "utilization": 25.0, "resets_at": "2030-01-08T12:00:00Z"},
+        {"window": "5h",     "utilization": 40.0, "resets_at": "2030-01-01T15:30:00Z"}
+      ]
+    },
+    {
+      "id": "3p",
+      "name": "Claude and GPT models",
+      "buckets": [
+        {"window": "weekly", "utilization": 0.0},
+        {"window": "5h",     "utilization": 15.0, "resets_at": "2030-01-01T17:00:00Z"}
+      ]
+    }
+  ]
+}`
+
 func TestAClaudePayloadDecodesToItsTwoWindows(t *testing.T) {
 	got, err := usage.Claude(time.Now(), json.RawMessage(claudeWindows))
 
@@ -195,4 +217,55 @@ func TestAnEmptyPayloadIsNoWindowsAndNoError(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Empty(t, got)
+}
+
+func TestAnAntigravityPayloadDecodesGroupsWithShortestSpanFirst(t *testing.T) {
+	got, err := usage.Antigravity(json.RawMessage(antigravityPayload))
+
+	require.NoError(t, err)
+	require.Len(t, got, 4)
+
+	assert.Equal(t, "gemini", got[0].Group)
+	assert.Equal(t, "5h", got[0].Name)
+	assert.Equal(t, 5*time.Hour, got[0].Span)
+	assert.InDelta(t, 0.40, got[0].Fraction, 1e-6)
+	assert.False(t, got[0].ResetsAt.IsZero())
+
+	assert.Equal(t, "gemini", got[1].Group)
+	assert.Equal(t, "7d", got[1].Name)
+	assert.Equal(t, 7*24*time.Hour, got[1].Span)
+	assert.InDelta(t, 0.25, got[1].Fraction, 1e-6)
+
+	assert.Equal(t, "3p", got[2].Group)
+	assert.Equal(t, "5h", got[2].Name)
+	assert.InDelta(t, 0.15, got[2].Fraction, 1e-6)
+
+	assert.Equal(t, "3p", got[3].Group)
+	assert.Equal(t, "7d", got[3].Name)
+	assert.InDelta(t, 0.0, got[3].Fraction, 1e-6)
+	assert.True(t, got[3].ResetsAt.IsZero(), "unused buckets carry no reset time")
+}
+
+// Forged cache entries cannot bypass Normalise's ceilings, inject reserved
+// Claude/Codex window names, or pass empty/unsafe group IDs.
+func TestForgedAntigravityCacheIsBoundedAndSanitised(t *testing.T) {
+	forged := `{
+	  "groups": [
+	    {"id": "", "buckets": [{"window": "5h", "utilization": 10}]},
+	    {"id": "../bad\u001b[31m", "buckets": [
+	      {"window": "spend", "utilization": 50},
+	      {"window": "limit", "utilization": 50},
+	      {"window": "5h", "utilization": 25}
+	    ]},
+	    {"id": "dup", "buckets": [{"window": "5h", "utilization": 10}]},
+	    {"id": "dup", "buckets": [{"window": "5h", "utilization": 90}]}
+	  ]
+	}`
+	got, err := usage.Antigravity(json.RawMessage(forged))
+	require.NoError(t, err)
+	require.Len(t, got, 2)
+	assert.Equal(t, "bad31m", got[0].Group)
+	assert.Equal(t, "5h", got[0].Name)
+	assert.Equal(t, "dup", got[1].Group)
+	assert.InDelta(t, 0.10, got[1].Fraction, 1e-6, "duplicate group IDs are ignored")
 }

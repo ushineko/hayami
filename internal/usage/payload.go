@@ -3,9 +3,12 @@ package usage
 import (
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/ushineko/hayami/internal/safetext"
 )
 
 // Window is one quota: how much of it is used and when it starts again.
@@ -54,6 +57,11 @@ type Window struct {
 	// window its bar is about by length. A zero span is treated as the
 	// longest there is, which is what an allowance with no stated period is.
 	Span time.Duration
+
+	// Group names an independent quota pool inside one cached payload (for
+	// example Antigravity's "gemini" and "3p" pools, spec 126). Empty when
+	// every window in the payload belongs to the account directly.
+	Group string
 }
 
 // claudePayload is the part of Anthropic's reply this program reads.
@@ -341,4 +349,143 @@ func epochTime(v int64) time.Time {
 		return time.Time{}
 	}
 	return time.Unix(v, 0)
+}
+
+// antigravityPayload is the normalised Antigravity reply held in the cache
+// (spec 126).
+type antigravityPayload struct {
+	Groups []antigravityGroup `json:"groups"`
+}
+
+type antigravityGroup struct {
+	ID      string              `json:"id"`
+	Name    string              `json:"name"`
+	Buckets []antigravityBucket `json:"buckets"`
+}
+
+type antigravityBucket struct {
+	Window      string   `json:"window"`
+	Utilization *float64 `json:"utilization"`
+	ResetsAt    string   `json:"resets_at"`
+}
+
+// Ceilings enforced when decoding a cached Antigravity payload so a forged
+// cache entry cannot bypass internal/antigravity.Normalise (B3/B4).
+const (
+	maxAntigravityGroups    = 16
+	maxAntigravityBuckets   = 16
+	maxAntigravityIDLen     = 24
+	maxAntigravityWindowLen = 32
+)
+
+// Antigravity reads the windows out of a normalised Antigravity payload.
+// Each group's windows carry its short ID in Group so one cache file yields
+// separate visual accounts ("AG gemini", "AG 3p").
+func Antigravity(data json.RawMessage) ([]Window, error) {
+	if len(data) == 0 {
+		return nil, nil
+	}
+	var p antigravityPayload
+	if err := json.Unmarshal(data, &p); err != nil {
+		return nil, fmt.Errorf("reading the Antigravity usage payload: %w", err)
+	}
+
+	var out []Window
+	seenGroups := map[string]bool{}
+	for _, g := range p.Groups {
+		if len(seenGroups) >= maxAntigravityGroups {
+			break
+		}
+		id := cleanGroupID(g.ID)
+		if id == "" || seenGroups[id] {
+			continue
+		}
+		var group []Window
+		for _, b := range g.Buckets {
+			if len(group) >= maxAntigravityBuckets {
+				break
+			}
+			if b.Utilization == nil {
+				continue
+			}
+			name, span := antigravityWindow(b.Window)
+			if name == "" {
+				continue
+			}
+			group = append(group, Window{
+				Name:     name,
+				Fraction: clampFraction(*b.Utilization / 100),
+				ResetsAt: isoTime(b.ResetsAt),
+				Span:     span,
+				Group:    id,
+			})
+		}
+		if len(group) == 0 {
+			continue
+		}
+		seenGroups[id] = true
+		sortWindowsBySpan(group)
+		out = append(out, group...)
+	}
+	return out, nil
+}
+
+// cleanGroupID validates and bounds a cached group ID to ASCII [a-z0-9_-].
+func cleanGroupID(s string) string {
+	s = strings.ToLower(strings.TrimSpace(safetext.Printable(s, maxAntigravityIDLen)))
+	var b strings.Builder
+	for _, r := range s {
+		if b.Len() >= maxAntigravityIDLen {
+			break
+		}
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '-' || r == '_' {
+			b.WriteRune(r)
+		}
+	}
+	return strings.Trim(b.String(), "-_")
+}
+
+// antigravityWindow turns Antigravity's bucket window string into hayami's
+// short caption name and span. Reserved Claude/Codex window names ("spend",
+// "limit") are rejected so a forged entry cannot alter view formatting.
+func antigravityWindow(raw string) (string, time.Duration) {
+	w := strings.TrimSpace(safetext.Printable(raw, maxAntigravityWindowLen))
+	switch w {
+	case "5h":
+		return "5h", 5 * time.Hour
+	case "weekly":
+		return "7d", 7 * 24 * time.Hour
+	case "spend", "limit":
+		return "", 0
+	default:
+		return w, 0
+	}
+}
+
+// sortWindowsBySpan orders shorter positive spans first (5h before 7d),
+// leaving zero-span entries last and preserving relative order on ties.
+func sortWindowsBySpan(ws []Window) {
+	sort.SliceStable(ws, func(i, j int) bool {
+		a, b := ws[i].Span, ws[j].Span
+		if a == b {
+			return false
+		}
+		if a == 0 {
+			return false
+		}
+		if b == 0 {
+			return true
+		}
+		return a < b
+	})
+}
+
+func clampFraction(v float64) float64 {
+	if v < 0 {
+		return 0
+	}
+	if v > 1 {
+		return 1
+	}
+	return v
 }

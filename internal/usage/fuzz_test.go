@@ -36,6 +36,18 @@ func FuzzCodexPayload(f *testing.F) {
 	})
 }
 
+// FuzzAntigravityPayload: the same for Antigravity (spec 126).
+func FuzzAntigravityPayload(f *testing.F) {
+	for _, s := range []string{antigravityPayload, `{}`, `null`} {
+		f.Add([]byte(s))
+	}
+	now := time.Unix(1790000000, 0)
+	f.Fuzz(func(_ *testing.T, data []byte) {
+		_, _ = usage.Antigravity(json.RawMessage(data))
+		_, _ = usage.AntigravityBreakdown(now, json.RawMessage(data))
+	})
+}
+
 // FuzzCacheFile: the cache file, which other programs write, read from a
 // real file.
 func FuzzCacheFile(f *testing.F) {

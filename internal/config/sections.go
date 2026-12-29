@@ -192,6 +192,12 @@ type UsageSettings struct {
 	// found (gh's; ~/.secrets.env's, else glab's).
 	GitHubToken string `json:"githubToken,omitempty"`
 	GitLabToken string `json:"gitlabToken,omitempty"`
+
+	// AntigravityThirdParty shows Antigravity's third-party model quota pool
+	// ("AG 3p": Claude and GPT models run through agy; spec 126). Off by
+	// default because users with first-party Claude or Codex tools often leave
+	// it unused.
+	AntigravityThirdParty bool `json:"antigravityThirdParty,omitempty"`
 }
 
 // DefaultRefreshMinutes is how often a shown forge is read when the settings

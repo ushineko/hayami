@@ -37,16 +37,18 @@ func TestAccountsAreFoundByListingTheCacheAndNothingElse(t *testing.T) {
 	touch(t, dir, "usage-max.json")
 	touch(t, dir, "usage-work.json")
 	touch(t, dir, "usage-codex.json")
+	touch(t, dir, "usage-antigravity.json")
 	touch(t, dir, "usage-max.lock")      // not a reading
 	touch(t, dir, "something-else.json") // not ours
 
 	got, err := usage.Accounts()
 
 	require.NoError(t, err)
-	require.Len(t, got, 3)
+	require.Len(t, got, 4)
 	assert.Equal(t, "CC max", got[0].Label())
 	assert.Equal(t, "CC work", got[1].Label())
 	assert.Equal(t, "CX", got[2].Label(), "Claude before Codex, profiles alphabetically")
+	assert.Equal(t, "AG", got[3].Label(), "Antigravity follows Codex")
 }
 
 // Every label leads with the provider's shorthand, so a column of accounts
@@ -61,6 +63,9 @@ func TestALabelLeadsWithTheProvider(t *testing.T) {
 		{usage.Account{Provider: usage.ProviderClaude}, "CC"},
 		{usage.Account{Provider: usage.ProviderCodex}, "CX"},
 		{usage.Account{Provider: usage.ProviderCodex, Name: "team"}, "CX team"},
+		{usage.Account{Provider: usage.ProviderAntigravity}, "AG"},
+		{usage.Account{Provider: usage.ProviderAntigravity, Name: "gemini"}, "AG gemini"},
+		{usage.Account{Provider: usage.ProviderAntigravity, Name: "3p"}, "AG 3p"},
 	} {
 		assert.Equal(t, c.want, c.account.Label(), "%+v", c.account)
 	}
@@ -156,4 +161,19 @@ func TestAMachineWithNoCacheHasNoAccounts(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Empty(t, got)
+}
+
+// A Claude profile whose name happens to start with another provider's name
+// (e.g. "codex2") stays a Claude profile rather than losing its prefix.
+func TestAProviderPrefixRequiresABoundary(t *testing.T) {
+	dir := tempCache(t)
+	touch(t, dir, "usage-codex2.json")
+	touch(t, dir, "usage-antigravity2.json")
+
+	got, err := usage.Accounts()
+
+	require.NoError(t, err)
+	require.Len(t, got, 2)
+	assert.Equal(t, usage.Account{Provider: usage.ProviderClaude, Name: "antigravity2"}, got[0])
+	assert.Equal(t, usage.Account{Provider: usage.ProviderClaude, Name: "codex2"}, got[1])
 }

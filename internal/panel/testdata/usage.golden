@@ -1,5 +1,5 @@
 ## nothing at all
-- reason label="" text="no Claude or Codex account" status=0 detail="no credential store and nothing in the usage cache"
+- reason label="" text="no Claude, Codex or Antigravity account" status=0 detail="no credential store and nothing in the usage cache"
 ## cached accounts, no store, no codex
 - window account="CC work" badge="" name="5h" fraction=0.1250 resets=2030-01-01T11:00:00Z detail="" used="" limit="" severity=""
 - window account="CC work" badge="" name="7d" fraction=0.4000 resets=2030-01-05T16:00:00Z detail="" used="" limit="" severity=""

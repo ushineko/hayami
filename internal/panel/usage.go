@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"slices"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -52,6 +53,9 @@ type Usage struct {
 
 	// dev are the drawer's git parts (spec 102).
 	dev *forges
+
+	// settings are the section's UsageSettings, read on each poll (spec 126).
+	settings config.UsageSettings
 }
 
 // NewUsage builds the usage source.
@@ -61,7 +65,10 @@ func NewUsage() *Usage {
 	u.breakdown = cachedBreakdown(func() time.Time { return u.now() })
 	last := &fetches{last: map[string]failure{}}
 	u.read = func(ctx context.Context) ([]view.UsageWindow, time.Time, []view.Reason, error) {
-		return gather(ctx, u.now(), last)
+		u.mu.Lock()
+		s := u.settings
+		u.mu.Unlock()
+		return gather(ctx, u.now(), last, s)
 	}
 	return u
 }
@@ -134,12 +141,12 @@ func (u *Usage) FetchedAt() time.Time {
 // The oldest reading decides the age shown: a section is as stale as its
 // stalest number, and reporting the freshest would claim the panel is more
 // current than it is.
-func gather(ctx context.Context, now time.Time, last *fetches) ([]view.UsageWindow, time.Time, []view.Reason, error) {
+func gather(ctx context.Context, now time.Time, last *fetches, settings config.UsageSettings) ([]view.UsageWindow, time.Time, []view.Reason, error) {
 	accounts, err := usage.Accounts()
 	if err != nil {
 		return nil, time.Time{}, nil, err
 	}
-	states := loadProviders()
+	states := loadProviders(settings)
 	accounts = merge(accounts, states)
 
 	if len(accounts) == 0 {
@@ -168,6 +175,12 @@ func gather(ctx context.Context, now time.Time, last *fetches) ([]view.UsageWind
 			continue
 		}
 		windows, turned := current(now, result.FetchedAt, windows)
+		hadWindows := len(windows) > 0
+		if show := states[a.Provider].showGroup; show != nil {
+			windows = slices.DeleteFunc(windows, func(w usage.Window) bool {
+				return w.Group != "" && !show(w.Group)
+			})
+		}
 
 		// Why this account's figures are missing or old (spec 089). A refused
 		// login is said whether or not old figures stand, because nothing
@@ -175,8 +188,8 @@ func gather(ctx context.Context, now time.Time, last *fetches) ([]view.UsageWind
 		// is an aside, because a minute without a network must not add a line.
 		switch {
 		case errors.Is(ferr, claude.ErrNeedsLogin) || result.LoginRefused:
-			reasons = append(reasons, needsLogin(label))
-		case len(windows) > 0:
+			reasons = append(reasons, needsLogin(label, usage.Lookup(a.Provider).Display))
+		case len(windows) > 0, hadWindows:
 			if ferr != nil {
 				reasons = append(reasons, reason(view.Reason{
 					Label: label, Text: "not refreshed", Status: view.Warn, Aside: true,
@@ -192,8 +205,12 @@ func gather(ctx context.Context, now time.Time, last *fetches) ([]view.UsageWind
 			reasons = append(reasons, silence(now, a, label, ferr))
 		}
 		for _, w := range windows {
+			winAccount := label
+			if w.Group != "" {
+				winAccount = usage.Account{Provider: a.Provider, Name: w.Group}.Label()
+			}
 			out = append(out, view.UsageWindow{
-				Account:  label,
+				Account:  winAccount,
 				Badge:    states[a.Provider].badges[a.Name],
 				Name:     w.Name,
 				Fraction: w.Fraction,
@@ -248,10 +265,14 @@ func silence(now time.Time, a usage.Account, label string, err error) view.Reaso
 
 // needsLogin is an account whose sign-in the server refused: a line, because
 // it holds until a person acts (spec 089 R2).
-func needsLogin(label string) view.Reason {
+func needsLogin(label, display string) view.Reason {
+	tool := display
+	if tool == "" || tool == "Claude" {
+		tool = "Claude Code"
+	}
 	return view.Reason{
 		Label: label, Text: "needs a login", Status: view.Warn, Actionable: true,
-		Detail: "the server refused this account's sign-in; sign in with Claude Code again",
+		Detail: "the server refused this account's sign-in; sign in with " + tool + " again",
 	}
 }
 
@@ -476,7 +497,7 @@ type usageProvider struct {
 	name string
 
 	// load reads what this machine holds for the provider, once per poll.
-	load func() providerState
+	load func(config.UsageSettings) providerState
 }
 
 // providerState is one provider's credentials as one poll found them.
@@ -495,20 +516,25 @@ type providerState struct {
 	// fetcher is how one account is fetched; nil, or a nil result, is an
 	// account read and not fetched, which is what one with no credentials is.
 	fetcher func(ctx context.Context, name string) usage.Fetch
+
+	// showGroup reports whether a group inside a multi-group payload is drawn
+	// (spec 126). Nil means every group is shown.
+	showGroup func(group string) bool
 }
 
 // usageProviders are the providers this program fetches for, in usage's table
 // order.
 var usageProviders = []usageProvider{
-	{name: usage.ProviderClaude, load: loadClaude},
-	{name: usage.ProviderCodex, load: loadCodex},
+	{name: usage.ProviderClaude, load: func(config.UsageSettings) providerState { return loadClaude() }},
+	{name: usage.ProviderCodex, load: func(config.UsageSettings) providerState { return loadCodex() }},
+	{name: usage.ProviderAntigravity, load: loadAntigravity},
 }
 
 // loadProviders is every provider's state for one poll.
-func loadProviders() map[string]providerState {
+func loadProviders(settings config.UsageSettings) map[string]providerState {
 	out := make(map[string]providerState, len(usageProviders))
 	for _, p := range usageProviders {
-		out[p.name] = p.load()
+		out[p.name] = p.load(settings)
 	}
 	return out
 }
@@ -555,9 +581,37 @@ var codexInstalled = sync.OnceValue(func() bool {
 	return err == nil
 })
 
-// SetDevelopment takes the Development section's settings (spec 102): which
-// parts the drawer draws, and how the forges are read.
-func (u *Usage) SetDevelopment(s config.UsageSettings) { u.dev.setSettings(s) }
+// loadAntigravity announces and fetches Antigravity when `agy` is on PATH
+// (spec 126). Unlike codexInstalled, PATH is checked on each poll so a running
+// panel notices a later install and PATH-swapping tests stay isolated.
+func loadAntigravity(s config.UsageSettings) providerState {
+	st := providerState{
+		showGroup: func(group string) bool {
+			return group != "3p" || s.AntigravityThirdParty
+		},
+	}
+	if _, err := exec.LookPath("agy"); err != nil {
+		return st
+	}
+	st.announced = []string{""}
+	st.fetcher = func(ctx context.Context, name string) usage.Fetch {
+		if name != "" {
+			return nil
+		}
+		return fetchAntigravity(ctx)
+	}
+	return st
+}
+
+// SetDevelopment takes the Development section's settings (spec 102, 126):
+// which parts the drawer draws, how the forges are read, and which optional
+// provider groups are shown.
+func (u *Usage) SetDevelopment(s config.UsageSettings) {
+	u.mu.Lock()
+	u.settings = s
+	u.mu.Unlock()
+	u.dev.setSettings(s)
+}
 
 // Details are the drawer's overview, which is what the card opens (spec 062
 // R9, spec 102 R2), and then each account's own, by the label its meter
@@ -771,6 +825,8 @@ func cachedBreakdown(now func() time.Time) func(label string) (view.UsageBreakdo
 		}
 		_, _, names := claudeStores()
 		states := map[string]providerState{usage.ProviderClaude: {names: names}}
+		// Pass 1: exact account label match, so a nameless cache file
+		// (usage.json, usage-codex.json) can never shadow a named profile.
 		for _, a := range accounts {
 			if accountLabel(a, states) != label {
 				continue
@@ -780,12 +836,44 @@ func cachedBreakdown(now func() time.Time) func(label string) (view.UsageBreakdo
 				return view.UsageBreakdown{}, err
 			}
 			if entry == nil {
-				break
+				continue
 			}
 			served := usage.Served(*entry)
 			b, err := usage.Lookup(a.Provider).Breakdown(now(), served.Data)
 			if err != nil {
 				return view.UsageBreakdown{}, err
+			}
+			// Keep only ungrouped limits on an exact-account lookup.
+			b.Limits = slices.DeleteFunc(b.Limits, func(l usage.Limit) bool {
+				return l.Group != "" || turnedOver(now(), served.FetchedAt, l.ResetsAt)
+			})
+			return breakdownView(label, b), nil
+		}
+
+		// Pass 2: group-scoped match ("AG gemini", "AG 3p") backed by a single
+		// unnamed provider cache file (spec 126).
+		for _, a := range accounts {
+			if a.Name != "" {
+				continue
+			}
+			group, ok := strings.CutPrefix(label, a.Label()+" ")
+			if !ok || group == "" {
+				continue
+			}
+			entry, err := usage.Read(a.Name, a.Provider)
+			if err != nil || entry == nil {
+				continue
+			}
+			served := usage.Served(*entry)
+			b, err := usage.Lookup(a.Provider).Breakdown(now(), served.Data)
+			if err != nil {
+				continue
+			}
+			b.Limits = slices.DeleteFunc(b.Limits, func(l usage.Limit) bool {
+				return l.Group != group
+			})
+			if len(b.Limits) == 0 {
+				continue
 			}
 			// The drawer drops what the card drops (spec 089 R5).
 			b.Limits = slices.DeleteFunc(b.Limits, func(l usage.Limit) bool {
