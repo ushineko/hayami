@@ -628,6 +628,15 @@ func bounded(c Change) Change {
 	return c
 }
 
+// bearer is a token sent as `Authorization: Bearer`.
+type bearer string
+
+func (bearer) Init(context.Context, *gitlab.Client) error { return nil }
+
+func (b bearer) Header(context.Context) (string, string, error) {
+	return "Authorization", "Bearer " + string(b), nil
+}
+
 func (r GitLabReader) newClient(token string) (*gitlab.Client, error) {
 	base := r.BaseURL
 	if base == "" {
@@ -640,7 +649,10 @@ func (r GitLabReader) newClient(token string) (*gitlab.Client, error) {
 	if hc == nil {
 		hc = NewClient(nil)
 	}
-	c, err := gitlab.NewClient(token,
+	// As a bearer token: GitLab takes a personal access token and an OAuth
+	// one (glab's, signed in through the browser) that way, and refuses the
+	// second in PRIVATE-TOKEN (spec 127 R1).
+	c, err := gitlab.NewAuthSourceClient(bearer(token),
 		gitlab.WithBaseURL(base),
 		gitlab.WithHTTPClient(hc),
 		gitlab.WithoutRetries(),

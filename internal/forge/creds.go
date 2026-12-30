@@ -3,14 +3,17 @@ package forge
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"go.yaml.in/yaml/v3"
@@ -18,6 +21,12 @@ import (
 
 // ToolTimeout bounds asking gh or glab for a token.
 const ToolTimeout = 5 * time.Second
+
+// RefreshTimeout bounds asking glab for a token it may have to renew first,
+// which is a request to the host. It is long because GitLab spends the old
+// refresh token as it answers: a glab ended between the answer and saving it
+// has lost the person's login (spec 127 R3).
+const RefreshTimeout = 30 * time.Second
 
 // The names ~/.secrets.env is read for, and the only ones kept (spec 102 R10).
 var secretNames = []string{"GITLAB_TOKEN", "GLAB_TOKEN", "GITLAB_HOST"}
@@ -57,13 +66,18 @@ func NewCreds() Creds {
 // own config, for any host asked about. They are taken out of glab's
 // environment, so that what it gives for a host is the key it keeps for that
 // host and not one that belongs somewhere else (spec 102 review, F2).
-var glabEnv = []string{"GITLAB_TOKEN", "GITLAB_ACCESS_TOKEN", "OAUTH_TOKEN", "GLAB_TOKEN", "GITLAB_HOST", "GL_HOST"}
+var glabEnv = []string{"GITLAB_TOKEN", "GITLAB_ACCESS_TOKEN", "OAUTH_TOKEN", "GLAB_TOKEN", "JOB_TOKEN", "CI_JOB_TOKEN", "GITLAB_HOST", "GL_HOST"}
 
 // run runs a program by name from PATH with fixed arguments and a timeout,
 // and returns its standard output. Its standard error is not kept: a tool
 // that fails may print what it was given.
 func run(ctx context.Context, name string, args ...string) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, ToolTimeout)
+	timeout := ToolTimeout
+	if renews(name, args) {
+		// Not ended with the reading that asked, either.
+		ctx, timeout = context.WithoutCancel(ctx), RefreshTimeout
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	//nolint:gosec // gh or glab by name, with this package's own fixed arguments; no shell
 	cmd := exec.CommandContext(ctx, name, args...)
@@ -78,6 +92,11 @@ func run(ctx context.Context, name string, args ...string) (string, error) {
 		return "", fmt.Errorf("%s: %w", name, scrub(err))
 	}
 	return strings.TrimSpace(string(out)), nil
+}
+
+// renews reports whether a command is the one that may renew glab's login.
+func renews(name string, args []string) bool {
+	return name == "glab" && len(args) > 1 && args[0] == "auth" && args[1] == "credential-helper"
 }
 
 // scrub keeps an exit error's status and drops its standard error.
@@ -150,11 +169,73 @@ func (c Creds) GitLabToken(ctx context.Context, host string, o Override) (string
 		}
 	}
 	if host != "" {
-		if t, err := c.Run(ctx, "glab", "config", "get", "token", "--host", host); err == nil && t != "" {
+		if t := c.glabToken(ctx, host); t != "" {
 			return t, nil
 		}
 	}
 	return "", fmt.Errorf("%w: put GITLAB_TOKEN and GITLAB_HOST in ~/.secrets.env, sign in with glab, or give a key in Preferences", ErrNoCredential)
+}
+
+/*
+glabToken is glab's token for host, empty when it has none (spec 127).
+
+`glab auth credential-helper` comes first: signed in through the browser,
+glab holds an access token of two hours, and that command renews one that has
+run out where `config get token` prints it as it is. The command takes its
+host from a repository, so it is given one on the host; the path is not
+looked up. What it answers is taken only when it names the host asked about.
+
+`config get token` is for a glab without the command, and for a host whose
+API is served under another name.
+
+One at a time: two glabs renewing at once present the same single-use refresh
+token, and the one refused may clear the login the other has just saved
+(spec 127 review). A person's own glab, or another hayami, is not held.
+*/
+func (c Creds) glabToken(ctx context.Context, host string) string {
+	renewing.Lock()
+	defer renewing.Unlock()
+	if ctx.Err() != nil {
+		return ""
+	}
+	if out, err := c.Run(ctx, "glab", "auth", "credential-helper", "--repo", "https://"+host+"/hayami/hayami"); err == nil {
+		if t := helperToken(out, host); t != "" {
+			return t
+		}
+	}
+	t, err := c.Run(ctx, "glab", "config", "get", "token", "--host", host)
+	if err != nil {
+		return ""
+	}
+	return t
+}
+
+// renewing is held while glab is asked for a token.
+var renewing sync.Mutex
+
+// helperToken is the token in the credential helper's answer, or empty when
+// the answer is an error, is not one, is for another host, or is not a
+// person's login: a CI job token is the environment's, for whichever host.
+func helperToken(out, host string) string {
+	var a struct {
+		Type        string `json:"type"`
+		InstanceURL string `json:"instance_url"`
+		Token       struct {
+			Type  string `json:"type"`
+			Token string `json:"token"`
+		} `json:"token"`
+	}
+	if json.Unmarshal([]byte(out), &a) != nil || a.Type != "success" {
+		return ""
+	}
+	if a.Token.Type != "oauth2" && a.Token.Type != "pat" {
+		return ""
+	}
+	u, err := url.Parse(a.InstanceURL)
+	if err != nil || u.Scheme != "https" || !strings.EqualFold(u.Host, host) {
+		return ""
+	}
+	return a.Token.Token
 }
 
 // cleanHost is a host as a person might write it, without a scheme or a

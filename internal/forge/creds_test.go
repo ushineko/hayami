@@ -6,7 +6,10 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -154,6 +157,46 @@ func TestAKeyIsNotLentToAnotherHost(t *testing.T) {
 	assert.Equal(t, "work-key", tok)
 }
 
+// helperCall is the credential helper asked for the test's host.
+const helperCall = "glab auth credential-helper --repo https://gitlab.example.com/hayami/hayami"
+
+// Spec 127 R2, AC2. glab's token is the one its credential helper gives,
+// which is renewed, and not the one its config holds, which may have run out.
+func TestGlabsRenewedTokenIsUsed(t *testing.T) {
+	c := creds(t, "", glabConfig, &tools{answers: map[string]string{
+		helperCall: `{"type":"success","instance_url":"https://gitlab.example.com","token":{"type":"oauth2","token":"renewed"}}`,
+		"glab config get token --host gitlab.example.com": "run-out",
+	}})
+	tok, err := c.GitLabToken(t.Context(), "gitlab.example.com", forge.Override{})
+	require.NoError(t, err)
+	assert.Equal(t, "renewed", tok)
+}
+
+// Spec 127 R2, AC3. An answer that is no token for this host is not used:
+// the config's token is, as before the helper was asked.
+func TestAnUnusableHelperAnswerFallsBack(t *testing.T) {
+	for name, answer := range map[string]string{
+		"another host":    `{"type":"success","instance_url":"https://other.example.com","token":{"type":"oauth2","token":"wrong"}}`,
+		"a longer host":   `{"type":"success","instance_url":"https://gitlab.example.com.other.example","token":{"type":"oauth2","token":"wrong"}}`,
+		"user info":       `{"type":"success","instance_url":"https://gitlab.example.com@other.example","token":{"type":"oauth2","token":"wrong"}}`,
+		"plain http":      `{"type":"success","instance_url":"http://gitlab.example.com","token":{"type":"oauth2","token":"wrong"}}`,
+		"an error":        `{"type":"error","code":"refresh_failed","message":"no"}`,
+		"no token":        `{"type":"success","instance_url":"https://gitlab.example.com","token":{"type":"oauth2"}}`,
+		"a CI job token":  `{"type":"success","instance_url":"https://gitlab.example.com","token":{"type":"job-token","token":"wrong"}}`,
+		"an older glab's": "Manages authentication for glab",
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := creds(t, "", glabConfig, &tools{answers: map[string]string{
+				helperCall: answer,
+				"glab config get token --host gitlab.example.com": "from-config",
+			}})
+			tok, err := c.GitLabToken(t.Context(), "gitlab.example.com", forge.Override{})
+			require.NoError(t, err)
+			assert.Equal(t, "from-config", tok)
+		})
+	}
+}
+
 // R11, AC7. No failure carries a token: not gh's, not one typed, not the
 // secrets file's.
 func TestNoTokenInAFailure(t *testing.T) {
@@ -166,4 +209,27 @@ func TestNoTokenInAFailure(t *testing.T) {
 	for _, e := range []error{err, err2} {
 		assert.NotContains(t, e.Error(), "s3cr3t")
 	}
+}
+
+// Spec 127 R4, AC6. Two readings at once ask glab one after the other: two
+// renewals at once can lose the login.
+func TestGlabIsAskedOneAtATime(t *testing.T) {
+	var running, most atomic.Int32
+	c := creds(t, "", glabConfig, &tools{})
+	c.Run = func(context.Context, string, ...string) (string, error) {
+		most.Store(max(most.Load(), running.Add(1)))
+		time.Sleep(20 * time.Millisecond)
+		running.Add(-1)
+		return `{"type":"success","instance_url":"https://gitlab.example.com","token":{"type":"pat","token":"key"}}`, nil
+	}
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Go(func() {
+			tok, err := c.GitLabToken(t.Context(), "gitlab.example.com", forge.Override{})
+			assert.NoError(t, err)
+			assert.Equal(t, "key", tok)
+		})
+	}
+	wg.Wait()
+	assert.EqualValues(t, 1, most.Load())
 }
