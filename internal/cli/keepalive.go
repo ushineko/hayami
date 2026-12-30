@@ -35,7 +35,10 @@ func keepaliveCmd(f *flags) *cobra.Command {
 			"For a VPN it is switched on for in preferences, a failed check bounces the\n" +
 			"tunnel, three in a row disconnect it until you re-enable it, and a tunnel that\n" +
 			"drops is re-dialled. An OpenVPN3 tunnel is only notified on, because its\n" +
-			"connections need a person at a sign-in page.",
+			"connections can need a person at a sign-in page.\n\n" +
+			"A VPN marked as reconnected by something else, on either system, is never\n" +
+			"started: the first two failed checks in a row close it for its service to\n" +
+			"bring back, and a third leaves it up.",
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Args:          cobra.NoArgs,

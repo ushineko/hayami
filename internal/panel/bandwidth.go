@@ -30,10 +30,12 @@ type Bandwidth struct {
 	names *core.PeerNames
 
 	// keep is the file a press tells the keepalive helper through, keepErr why there
-	// is none, and keepaliveItems the VPNs it is switched on for.
+	// is none, keepaliveItems the VPNs it is switched on for, and elsewhere those
+	// something other than hayami reconnects (spec 128).
 	keep           keepalive.Files
 	keepErr        error
 	keepaliveItems map[string]bool
+	elsewhere      map[string]bool
 
 	// vpns reads the chosen VPNs (spec 085), and labels is what the card calls
 	// each. Nil on a platform with no VPN systems.
@@ -78,14 +80,17 @@ func (b *Bandwidth) SetVPNs(settings config.BandwidthSettings) {
 	names := make([]string, 0, len(settings.VPNs))
 	labels := make(map[string]string, len(settings.VPNs))
 	kept := make(map[string]bool, len(settings.VPNs))
+	elsewhere := make(map[string]bool, len(settings.VPNs))
 	for _, c := range settings.VPNs {
 		names = append(names, c.Name)
 		labels[c.Name] = c.Label
 		kept[c.Name] = c.Keepalive
+		elsewhere[c.Name] = c.ReconnectedElsewhere
 	}
 	b.labelsMu.Lock()
 	b.labels = labels
 	b.keepaliveItems = kept
+	b.elsewhere = elsewhere
 	b.labelsMu.Unlock()
 	b.vpns.SetNames(names)
 	b.SetTunnels(nil)
@@ -100,6 +105,14 @@ func (b *Bandwidth) ControlVPN(ctx context.Context, action, name string, signIn 
 	}
 	if b.keepErr != nil {
 		return b.keepErr
+	}
+	if b.reconnectedElsewhere(name) {
+		switch action {
+		case view.VPNConnect, view.VPNDisconnect:
+			return core.ErrVPNElsewhere
+		case view.VPNBounce:
+			return b.heldWhile(ctx, name, func() error { return b.vpns.CloseForReturn(ctx, name) })
+		}
 	}
 	// The helper is told first. A tunnel seen down before the hold is written is a
 	// tunnel it would re-dial.
@@ -117,6 +130,14 @@ func (b *Bandwidth) ControlVPN(ctx context.Context, action, name string, signIn 
 		return b.keep.Update(func(s *keepalive.State) { s.Enable(name) }) //nolint:wrapcheck // its words are what the row says
 	}
 	return fmt.Errorf("no VPN action %q", action)
+}
+
+// reconnectedElsewhere reports whether the settings say something other than hayami
+// brings this VPN back.
+func (b *Bandwidth) reconnectedElsewhere(name string) bool {
+	b.labelsMu.Lock()
+	defer b.labelsMu.Unlock()
+	return b.elsewhere[name]
 }
 
 // heldWhile holds a VPN for as long as a press takes, so the helper does not dial

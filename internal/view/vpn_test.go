@@ -223,3 +223,19 @@ func TestAVPNTheHelperGaveUpOnOffersToBeReenabled(t *testing.T) {
 	assert.Equal(t, "invented", name)
 	assert.Contains(t, part.Text(), "failed 3 checks in a row", "the reason is shown, which a terminal can read")
 }
+
+// Spec 128 R8: its service starts and stops it, so a bounce is all there is to ask.
+func TestAVPNReconnectedElsewhereOffersOnlyABounce(t *testing.T) {
+	for state, want := range map[view.VPNState][]string{
+		view.VPNUp: {"Bounce"}, view.VPNDown: nil, view.VPNConnecting: nil, view.VPNUnknown: nil,
+	} {
+		d := view.VPNDetail("net", []view.VPNDetailReading{{
+			VPNReading: view.VPNReading{Name: "invented", State: state}, Elsewhere: true,
+		}})
+		var got []string
+		for _, c := range d.Parts[0].Controls {
+			got = append(got, c.Name)
+		}
+		assert.Equal(t, want, got)
+	}
+}

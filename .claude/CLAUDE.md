@@ -218,7 +218,9 @@ place updates the guide's Status table in the same PR.
   of helper: a systemd user service, `hayami-vpn-keepalive`, running `hayami-tui
   vpn-keepalive run` as the person with no added right, so it asks for no
   administrator. It acts on a tunnel with nobody asking, only for a VPN switched on
-  for it, and never on OpenVPN3's, which it only notifies on. It is installed only
+  for it, and only notifies on OpenVPN3's. The exception on either system is a VPN
+  marked as reconnected by something else (spec 128): that one it closes and never
+  starts. It is installed only
   when asked: the installer's VPN page and `hayami-tui vpn-keepalive install`.
 - **Other programs read the panel through a service** (spec 113), `hayami-tui
   serve`: the readings, details and drills as JSON on a socket only the account

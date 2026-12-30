@@ -808,8 +808,17 @@ preferences. For a VPN that is ticked:
 - **Disconnect in the drawer stays down** until you press Connect, and this survives a
   restart. A tunnel taken down any other way, with `nmcli` for one, looks like a drop and
   is re-dialled within seconds.
-- An OpenVPN3 tunnel gets a notification and nothing else, because reconnecting it needs
+- An OpenVPN3 tunnel gets a notification and nothing else, because reconnecting it can need
   you at its sign-in page. Reconnect it from the drawer.
+- **Something else reconnects it**, ticked for a VPN of either system, is for one that a
+  system service runs and brings back by itself, as openvpn3's `openvpn3-session@` unit does
+  with `Restart=always` for a profile that signs in with a certificate. hayami then never
+  starts it. The first two failed checks in a row close the tunnel, and the service brings it
+  back; traffic leaves outside it until then. A third leaves it up, tells you, and closes
+  nothing more until a check passes. You are told of a drop, and again if it is not back
+  after 5 minutes. The drawer offers only Bounce, which closes it and waits for the service.
+  Your account has to be allowed to close the session: for one a service started as root,
+  that is openvpn3's `transfer-owner-session`.
 
 The helper runs the checks while it runs, and the panels read what it found. A hidden
 Network section does not stop it.
@@ -889,6 +898,16 @@ MIT. See
 [LICENSE](https://github.com/ushineko/hayami/blob/main/LICENSE).
 
 ## Changelog
+
+### Unreleased
+
+- **Added**: a VPN can be marked **Something else reconnects it** in
+  preferences, for one a system service runs, such as an OpenVPN3 profile
+  that signs in with a certificate. The keepalive helper then closes a tunnel
+  that fails its check and leaves the reconnecting to the service, where it
+  could only notify before; it leaves the tunnel up at the third failure in
+  a row. The drawer offers Bounce alone, and no longer starts a session that
+  competes with the service's (#493, spec 128).
 
 ### 0.28.1 (2026-12-29)
 

@@ -44,12 +44,16 @@ func vpnControls(v VPNDetailReading) []DetailLine {
 		return DetailLine{Name: label, Open: VPNAct(action, v.Name)}
 	}
 	var out []DetailLine
-	switch v.State {
-	case VPNDown:
+	switch {
+	case v.Elsewhere:
+		if v.State == VPNUp {
+			out = []DetailLine{row("Bounce", VPNBounce)}
+		}
+	case v.State == VPNDown:
 		out = []DetailLine{row("Connect", VPNConnect)}
-	case VPNConnecting:
+	case v.State == VPNConnecting:
 		out = []DetailLine{row("Disconnect", VPNDisconnect)}
-	case VPNUp:
+	case v.State == VPNUp:
 		out = []DetailLine{row("Disconnect", VPNDisconnect), row("Bounce", VPNBounce)}
 	}
 	if v.KeepaliveDisabled {
@@ -101,6 +105,10 @@ type VPNDetailReading struct {
 	// it (spec 085 R23).
 	Keepalive         string
 	KeepaliveDisabled bool
+
+	// Elsewhere says something other than hayami starts and stops this VPN, so only a
+	// bounce is offered (spec 128 R8).
+	Elsewhere bool
 
 	Addresses []string
 	Gateway   string

@@ -129,3 +129,41 @@ func TestAPressMakesTheNextPollRead(t *testing.T) {
 
 	assert.Equal(t, 2, reads)
 }
+
+// Spec 128 R8: the closed tunnel still being listed is not the new one.
+func TestACloseForReturnWaitsForANewTunnel(t *testing.T) {
+	old := time.Unix(1000, 0)
+	up := func(since time.Time) []VPN { return []VPN{{Name: "nm", State: VPNUp, Since: since}} }
+	for name, after := range map[string][][]VPN{
+		"seen gone":     {up(old), nil, up(old)},
+		"not seen gone": {up(old), up(old), up(old.Add(time.Second))},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, calls, _, _ := recorded()
+			s.returnStep = time.Millisecond
+			reads := 0
+			s.backends[0].Active = func(context.Context) ([]VPN, error) {
+				reads++
+				if reads == 1 {
+					return up(old), nil
+				}
+				return after[min(reads-2, len(after)-1)], nil
+			}
+
+			require.NoError(t, s.CloseForReturn(context.Background(), "nm"))
+
+			assert.Equal(t, 1+len(after), reads)
+			assert.Equal(t, []string{"first disconnect nm"}, *calls, "and no connect")
+		})
+	}
+}
+
+func TestACloseWithNoReturnSaysSo(t *testing.T) {
+	s, _, disconnect, _ := recorded()
+	s.returnStep, s.controlTimeout = time.Millisecond, 20*time.Millisecond
+
+	require.ErrorIs(t, s.CloseForReturn(context.Background(), "nm"), ErrVPNNotBack)
+
+	*disconnect = func() error { return ErrVPNDenied }
+	require.ErrorIs(t, s.CloseForReturn(context.Background(), "nm"), ErrVPNDenied)
+}

@@ -621,8 +621,11 @@ something else between hayami reading it and acting on it.
   desktop panel only.
 - The keepalive helper acts unasked, and only as the user, through the same calls, so
   polkit decides for it too. It acts only on a VPN switched on for it in the settings,
-  never on an OpenVPN3 session (which it only notifies on), and re-dials only a tunnel it
-  has seen connected (`internal/keepalive/engine.go`, spec 085). The first failure to
+  and re-dials only a tunnel it has seen connected (`internal/keepalive/engine.go`, spec
+  085). It only notifies on an OpenVPN3 session, unless the person marked the VPN as
+  reconnected by something else: it then closes one that fails its check, on either
+  system, at most twice until a check passes, and never starts one (spec 128). The
+  session manager decides whether this account may close it. The first failure to
   bring a tunnel back in an outage is notified on. The state file a press writes is in
   the user's own state directory, as are the settings. A connection NetworkManager
   refuses to show this account is another account's, whatever it is called, and is not
@@ -670,7 +673,9 @@ handshakes and dropping the rest three times disables the VPN until a person re-
 This is what vpn-toggle does and what the operator chose to keep. The person is told, the
 switch and the README say so, and the helper is off unless asked for. A kill switch is
 outside this program. The bound on it, and the alternative of not disconnecting until the
-server answers, are in #305.
+server answers, are in #305. A VPN marked as reconnected by something else is closed by the
+first two failures and left up by the third, so each close exposes it for as long as its
+service takes to reconnect (spec 128).
 
 ## B6 What hayami shows and prints
 

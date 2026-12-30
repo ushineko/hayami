@@ -110,6 +110,10 @@ type VPNItem struct {
 	// re-dialling this one when it drops (spec 085 R22, R24).
 	Keepalive bool `json:"keepalive,omitempty"`
 	NoRedial  bool `json:"noRedial,omitempty"`
+
+	// ReconnectedElsewhere says something other than hayami brings this VPN back, a
+	// system service for one, so hayami closes it and never starts it (spec 128).
+	ReconnectedElsewhere bool `json:"reconnectedElsewhere,omitempty"`
 }
 
 // VPNCheckItem is one health check of a VPN: `ping` a host, or `dns` a name whose
