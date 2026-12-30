@@ -38,14 +38,15 @@ the preferences' slider does — one setting, one mechanism, drawn by the
 toolkit. The titlebar is the only thing on this panel that needs a compositor.
 */
 func Menu(a fyne.App, store *config.Store, version string, onChange func(config.Config)) func() *fyne.Menu {
-	menu, _ := MenuWith(a, store, version, onChange)
+	menu, _ := MenuWith(a, store, version, onChange, a.Quit)
 	return menu
 }
 
 // MenuWith is Menu, and also the function that opens the preferences window,
 // for a caller that offers another way in: a command-line flag, a desktop
 // entry's second action, or a panel somewhere a person cannot right-click.
-func MenuWith(a fyne.App, store *config.Store, version string, onChange func(config.Config)) (func() *fyne.Menu, func(page string)) { //nolint:revive // the callback is the panel's only way back
+// quit is what Quit does.
+func MenuWith(a fyne.App, store *config.Store, version string, onChange func(config.Config), quit func()) (func() *fyne.Menu, func(page string)) { //nolint:revive // the callback is the panel's only way back
 	var window *prefs.Window
 
 	// applied is every route by which the panel's theme changes: the Window
@@ -81,7 +82,7 @@ func MenuWith(a fyne.App, store *config.Store, version string, onChange func(con
 		return fyne.NewMenu("",
 			fyne.NewMenuItem("Preferences…", func() { open("") }),
 			opacityItem(store, applied),
-			fyne.NewMenuItem("Quit", func() { a.Quit() }),
+			fyne.NewMenuItem("Quit", quit),
 		)
 	}, open
 }

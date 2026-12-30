@@ -1,10 +1,12 @@
 package desktop
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 )
 
@@ -26,6 +28,15 @@ var (
 // here (spec 121 R2). A variable, so a test of a page that offers it does not
 // depend on the desktop it runs on.
 var CanDock = canDock
+
+// ErrNoDock is a session whose compositor answered that a window cannot be
+// docked in it.
+var ErrNoDock = errors.New("this session's compositor offers no layer shell a window can dock with")
+
+// AwaitDock is CanDock for a panel that is starting and is set to dock (spec
+// 129): a compositor slow to answer is waited for, up to wait, and one that
+// never does is an error that says so, apart from one that cannot (ErrNoDock).
+func AwaitDock(wait time.Duration) error { return awaitDock(wait) }
 
 /*
 Dock asks for the next window made to be docked to an edge, gap from the top

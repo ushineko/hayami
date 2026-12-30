@@ -49,15 +49,6 @@ func dockingOf(c config.Config) docking {
 	return docking{edge: edge, gap: c.DockGapOrDefault()}
 }
 
-// dockable is what this session can do of what the settings ask: a panel
-// that cannot dock floats.
-func dockable(c config.Config) string {
-	if edge := c.DockOrOff(); edge != config.DockOff && desktop.CanDock() {
-		return edge
-	}
-	return ""
-}
-
 // docked reports whether the panel's window was made docked.
 func (p *Panel) docked() bool { return p.opts.Dock != "" }
 
@@ -76,19 +67,39 @@ system says (dockWindow). It is asked for when the panel is
 first shown and after each change of the drawers, by when the window has
 settled, so a panel moved to another screen is right again at the next of
 them.
+
+The strip is the window's length and the room beyond it, read at two moments,
+so an answer counts only when the window stood still from before it settled
+until the answer came (spec 129). At a start the first drawer opened as the
+compositor was answering, and a strip of 1807 was taken up on a screen of 1440.
+A strip that is taken up is asked for once more, since the window follows it,
+and a later call ends an earlier one.
 */
 func (p *Panel) measureDock() {
 	if !p.docked() || !p.kit.desk.Asks() {
 		return
 	}
-	desk, settle := p.kit.desk, roomSettles
+	gen, desk, settle := p.stripGen.Add(1), p.kit.desk, roomSettles
 	go func() {
 		// At the start the window may not be on the screen yet, and the
 		// compositor has nothing to say of it: it is asked again.
 		for range stripAsks {
+			var before fyne.Size
+			seen := p.onUI(func() bool { before = p.win.Window().Canvas().Size(); return true })
 			time.Sleep(settle)
-			if r, ok := desk.Room(context.Background()); ok {
-				p.do(func() { p.setStrip(glance.Room(r)) })
+			if !seen {
+				continue
+			}
+			if p.stripGen.Load() != gen || p.ended.Load() {
+				return
+			}
+			r, ok := desk.Room(context.Background())
+			if !ok {
+				continue
+			}
+			if p.onUI(func() bool {
+				return p.stripGen.Load() == gen && p.win.Window().Canvas().Size() == before && !p.setStrip(glance.Room(r))
+			}) {
 				return
 			}
 		}
@@ -99,21 +110,27 @@ func (p *Panel) measureDock() {
 // the panel does without: some seconds' worth, with each question's wait.
 const stripAsks = 20
 
-// setStrip gives the panel its strip, from the room around the window.
-func (p *Panel) setStrip(r glance.Room) {
+// setStrip gives the panel its strip, from the room around the window, and
+// reports whether it is another than it had.
+func (p *Panel) setStrip(r glance.Room) bool {
 	pn := p.win.Panel()
 	size := p.win.Window().Canvas().Size()
-	length := size.Height + r.Below
+	window, beyond := size.Height, r.Below
 	if p.dockedAlong() {
-		length = size.Width + r.Right
+		window, beyond = size.Width, r.Right
 	}
+	length := window + beyond
 	// The compositor's lengths are whole units and the window's are not: a
 	// difference under two is the same strip.
 	if was := pn.Strip(); length <= 0 || (length > was-2 && length < was+2) {
-		return
+		return false
 	}
+	// A strip measured wrong leaves nothing else to read afterwards.
+	fmt.Fprintf(os.Stderr, "hayami: docked at the %s: strip %.0f, the window %.0f and %.0f beyond it\n",
+		p.opts.Dock, length, window, beyond)
 	pn.SetStrip(length)
 	p.renderOpen()
+	return true
 }
 
 /*
@@ -138,12 +155,21 @@ func (p *Panel) shareStrip(d *drawer, whole bool) {
 	}
 }
 
+// dockWait is how long a panel set to dock waits, at its start, for the
+// compositor to say whether it can. A KWin that had just started took up to
+// 1.4 s (spec 129), and without its answer there is no window to show either.
+const dockWait = 5 * time.Second
+
 // requestDock asks for the panel's window, not yet made, to be docked as the
 // settings say, and returns the edge: none where it cannot be, and the panel
 // floats.
 func requestDock(c config.Config) string {
-	edge := dockable(c)
-	if edge == "" {
+	edge := c.DockOrOff()
+	if edge == config.DockOff {
+		return ""
+	}
+	if err := desktop.AwaitDock(dockWait); err != nil {
+		fmt.Fprintln(os.Stderr, "hayami: the panel floats:", err)
 		return ""
 	}
 	if glance.CanDock() {

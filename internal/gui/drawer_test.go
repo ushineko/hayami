@@ -668,15 +668,24 @@ type compositor struct {
 	corners      []bool
 	// levels is whether each corner held was a bottom one.
 	levels []bool
+	// late, when set, holds back the first answer until it is closed: the
+	// room as it was when asked.
+	late chan struct{}
 }
 
 func (d *compositor) Asks() bool { return true }
 
 func (d *compositor) Room(context.Context) (desktop.Room, bool) {
 	d.mu.Lock()
-	defer d.mu.Unlock()
 	d.rooms++
-	return desktop.Room{Left: d.left, Right: d.right, Above: d.above, Below: d.below}, d.answers
+	r, ok := desktop.Room{Left: d.left, Right: d.right, Above: d.above, Below: d.below}, d.answers
+	late := d.late
+	d.late = nil
+	d.mu.Unlock()
+	if late != nil {
+		<-late
+	}
+	return r, ok
 }
 
 func (d *compositor) HoldEdge(_ context.Context, on bool) bool {

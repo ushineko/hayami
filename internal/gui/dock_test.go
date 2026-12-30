@@ -161,6 +161,38 @@ func TestADockedRowFillsItsEdge(t *testing.T) {
 	assert.False(t, gui.FillOffered(p))
 }
 
+// Spec 129 R5. A drawer that opens while the compositor is answering makes the
+// window longer than the one the answer is about: the two added up to a strip
+// longer than the screen, and the panel ran off it.
+func TestAWindowThatGrowsWhileItIsMeasuredIsMeasuredAgain(t *testing.T) {
+	const screen = 1600
+	gui.SettleRoomIn(t, 100*time.Millisecond)
+	late := make(chan struct{})
+	d := &compositor{answers: true, late: late}
+	p, await := dockedPanel(t, config.DockTop, d, coolerDetails())
+	longest := float32(0)
+	watch := func() {
+		longest = max(longest, gui.Strip(p))
+		d.mu.Lock()
+		d.right = screen - gui.PanelSize(p).Width
+		d.mu.Unlock()
+	}
+	watch()
+	gui.MeasureDock(p)
+	await("the question", func() bool { watch(); rooms, _ := d.asked(); return rooms == 1 })
+
+	gui.ShiftTapSection(p, "cooler")
+	await("a drawer", func() bool { watch(); return len(gui.OpenDrawers(p)) == 1 })
+	close(late)
+	await("the strip", func() bool { watch(); return gui.Strip(p) > 0 })
+	settled := time.Now().Add(500 * time.Millisecond)
+	await("it to settle", func() bool { watch(); return time.Now().After(settled) })
+
+	assert.InDelta(t, screen, longest, 2, "the longest strip taken up")
+	assert.InDelta(t, screen, gui.Strip(p), 2)
+	assert.InDelta(t, screen, gui.PanelSize(p).Width, 2)
+}
+
 // A reading that arrives once the window's loop has ended is dropped: drawn,
 // it resized a window GLFW had already let go of, and the panel crashed
 // before it had saved its settings or started itself again.
@@ -172,6 +204,20 @@ func TestNothingIsDrawnOnceTheWindowHasGone(t *testing.T) {
 	gui.EndDraws(p)
 	gui.Do(p, func() { drawn++ })
 	assert.Equal(t, 1, drawn, "drawn after the end")
+}
+
+// Spec 129 R3. The panel stops drawing before its loop is told to end, by
+// Quit or by the window's close: what arrived between the two was drawn on the
+// caller's goroutine, two at once.
+func TestNothingIsDrawnOnceThePanelBeginsToQuit(t *testing.T) {
+	for name, end := range map[string]func(*gui.Panel){"quit": gui.Quit, "the window closed": gui.CloseWindow} {
+		p := gui.New(test.NewTempApp(t), gui.Options{Title: "hayami"})
+		drawn := 0
+		gui.Do(p, func() { drawn++ })
+		end(p)
+		gui.Do(p, func() { drawn++ })
+		assert.Equal(t, 1, drawn, name)
+	}
 }
 
 // A breakdown that changes as it is read, the peers, keeps its part of the

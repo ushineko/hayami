@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -35,6 +36,13 @@ func global(name uint32, iface string, version uint32) []byte {
 // shell at a version, or not at all at 0.
 func compositor(t *testing.T, version uint32) {
 	t.Helper()
+	slowCompositor(t, version, 0, 0)
+}
+
+// slowCompositor is one that hangs up on the first callers it has, and takes
+// its time to answer the next.
+func slowCompositor(t *testing.T, version uint32, hangsUp int, takes time.Duration) {
+	t.Helper()
 	// Not t.TempDir: a socket's path may be no longer than 107 bytes.
 	dir, err := os.MkdirTemp("", "wl")
 	require.NoError(t, err)
@@ -44,6 +52,13 @@ func compositor(t *testing.T, version uint32) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = l.Close() })
 	go func() {
+		for range hangsUp {
+			conn, err := l.Accept()
+			if err != nil {
+				return
+			}
+			_ = conn.Close()
+		}
 		conn, err := l.Accept()
 		if err != nil {
 			return
@@ -52,6 +67,7 @@ func compositor(t *testing.T, version uint32) {
 		if _, err := io.ReadFull(conn, make([]byte, 24)); err != nil {
 			return
 		}
+		time.Sleep(takes)
 		answer := global(1, "wl_compositor", 6)
 		if version > 0 {
 			answer = append(answer, global(2, layerShell, version)...)
@@ -70,6 +86,25 @@ func TestDockingIsOfferedOnlyWithTheLayerShellAtVersionFive(t *testing.T) {
 		compositor(t, version)
 		assert.Equal(t, want, canDock(), "layer shell version %d", version)
 	}
+}
+
+// Spec 129 R1, R2. A panel that is starting waits for a compositor slower than
+// a page of the preferences would, and tells one that cannot from one that did
+// not say.
+func TestAStartingPanelWaitsForTheCompositor(t *testing.T) {
+	slowCompositor(t, 5, 0, scriptWait+200*time.Millisecond)
+	require.NoError(t, awaitDock(5*time.Second), "slow to answer")
+
+	slowCompositor(t, 5, 2, 0)
+	require.NoError(t, awaitDock(5*time.Second), "hung up on twice")
+
+	slowCompositor(t, 4, 0, 0)
+	require.ErrorIs(t, awaitDock(5*time.Second), ErrNoDock)
+
+	slowCompositor(t, 5, 0, time.Second)
+	err := awaitDock(200 * time.Millisecond)
+	require.ErrorContains(t, err, "did not say within 200ms")
+	assert.NotErrorIs(t, err, ErrNoDock)
 }
 
 func TestDockingIsNotOfferedOnX11(t *testing.T) {
