@@ -1,6 +1,6 @@
 # hayami (早見)
 
-**Version**: 0.28.0
+**Version**: 0.28.1
 
 *a chart you read at a glance*
 
@@ -890,7 +890,7 @@ MIT. See
 
 ## Changelog
 
-### Unreleased
+### 0.28.1 (2026-12-29)
 
 - **Fixed**: GitLab activity was refused when `glab` is signed in through the
   browser (OAuth, as with single sign-on) rather than with a personal access
