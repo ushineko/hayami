@@ -1,6 +1,6 @@
 # hayami (早見)
 
-**Version**: 0.28.1
+**Version**: 0.29.0
 
 *a chart you read at a glance*
 
@@ -899,7 +899,7 @@ MIT. See
 
 ## Changelog
 
-### Unreleased
+### 0.29.0 (2026-12-29)
 
 - **Added**: a VPN can be marked **Something else reconnects it** in
   preferences, for one a system service runs, such as an OpenVPN3 profile
