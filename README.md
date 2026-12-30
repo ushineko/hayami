@@ -1,6 +1,6 @@
 # hayami (早見)
 
-**Version**: 0.29.0
+**Version**: 0.29.1
 
 *a chart you read at a glance*
 
@@ -899,7 +899,7 @@ MIT. See
 
 ## Changelog
 
-### Unreleased
+### 0.29.1 (2026-12-30)
 
 - **Fixed**: a panel set to dock could start floating, without a word, when the
   compositor was slow to say whether it could dock. The panel now waits up to 5
