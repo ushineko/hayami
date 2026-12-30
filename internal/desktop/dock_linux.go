@@ -21,26 +21,55 @@ const (
 	layerShellVersion = 5
 )
 
+// dockRetry is how long after a compositor failed to answer it is asked again.
+const dockRetry = 100 * time.Millisecond
+
 // canDock asks the session's compositor whether it offers the layer shell.
-func canDock() bool {
+func canDock() bool { return askDock(scriptWait) == nil }
+
+// awaitDock asks until the compositor has answered, or for wait.
+func awaitDock(wait time.Duration) error {
+	end := time.Now().Add(wait)
+	for {
+		err := askDock(time.Until(end))
+		if err == nil || errors.Is(err, ErrNoDock) || errors.Is(err, errWayland) {
+			return err
+		}
+		if time.Until(end) <= dockRetry {
+			return fmt.Errorf("the compositor did not say within %s whether a window can dock: %w", wait, err)
+		}
+		time.Sleep(dockRetry)
+	}
+}
+
+// askDock asks once, for at most wait. The error is ErrNoDock when the answer
+// was no.
+func askDock(wait time.Duration) error {
 	if strings.EqualFold(os.Getenv("FYNE_PLATFORM"), "x11") {
-		return false
+		return ErrNoDock
 	}
 	path := waylandSocket(os.Getenv)
 	if path == "" {
-		return false
+		return ErrNoDock
 	}
-	dialer := net.Dialer{Timeout: scriptWait}
+	end := time.Now().Add(wait)
+	dialer := net.Dialer{Deadline: end}
 	conn, err := dialer.DialContext(context.Background(), "unix", path)
 	if err != nil {
-		return false
+		return fmt.Errorf("reaching the compositor: %w", err)
 	}
 	defer func() { _ = conn.Close() }()
-	if err := conn.SetDeadline(time.Now().Add(scriptWait)); err != nil {
-		return false
+	if err := conn.SetDeadline(end); err != nil {
+		return fmt.Errorf("asking the compositor: %w", err)
 	}
 	globals, err := waylandGlobals(conn)
-	return err == nil && globals[layerShell] >= layerShellVersion
+	if err != nil {
+		return err
+	}
+	if globals[layerShell] < layerShellVersion {
+		return ErrNoDock
+	}
+	return nil
 }
 
 // waylandSocket is the compositor's socket, or empty outside a Wayland

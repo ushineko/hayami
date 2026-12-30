@@ -899,6 +899,18 @@ MIT. See
 
 ## Changelog
 
+### Unreleased
+
+- **Fixed**: a panel set to dock could start floating, without a word, when the
+  compositor was slow to say whether it could dock. The panel now waits up to 5
+  seconds, and says on stderr when it floats instead (#496, spec 129).
+- **Fixed**: the panel could crash as it quit, losing settings not yet written
+  and the restart that a change to Dock asks for (#496, spec 129).
+- **Fixed**: a docked panel could come back longer than its screen. A drawer that
+  opened as the strip was being measured was counted twice (#496, spec 129).
+- **Added**: a docked panel writes the length of its strip to stderr when it
+  changes (#496, spec 129).
+
 ### 0.29.0 (2026-12-29)
 
 - **Added**: a VPN can be marked **Something else reconnects it** in

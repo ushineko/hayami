@@ -762,6 +762,13 @@ func SettleRoomAtOnce(t interface{ Cleanup(func()) }) {
 	t.Cleanup(func() { roomSettles, edgeReturns = room, edge })
 }
 
+// SettleRoomIn has the compositor asked d after each change of the row.
+func SettleRoomIn(t interface{ Cleanup(func()) }, d time.Duration) {
+	was := roomSettles
+	roomSettles = d
+	t.Cleanup(func() { roomSettles = was })
+}
+
 // Spec 091. AskTuck is a click on the tuck glyph, Untuck one on the square,
 // and Tucked whether the panel is tucked.
 func AskTuck(p *Panel)          { p.askTuck() }
@@ -839,6 +846,8 @@ func MeasureDock(p *Panel) { p.measureDock() }
 // EndDraws is the window's loop returning, and Do hands the panel a draw as a
 // poll does.
 func EndDraws(p *Panel)     { p.endDraws() }
+func Quit(p *Panel)         { p.quit() }
+func CloseWindow(p *Panel)  { p.win.Window().Close() }
 func Do(p *Panel, f func()) { p.do(f) }
 
 // RestoreLayout puts back what was out, as a start does, and Restoring is

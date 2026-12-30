@@ -133,12 +133,16 @@ type Panel struct {
 	docking docking
 	restart func(screen string)
 
+	// stripGen numbers the measurings of the docked strip; the last one
+	// counts (measureDock).
+	stripGen atomic.Int64
+
 	// do hands a poll's result to the UI thread. It is fyne.Do; a test with
 	// more than one poller replaces it, because the test driver runs fyne.Do
 	// on the caller's goroutine and two pollers would then draw at once.
 	do func(func())
 
-	// ended is set once the window's loop has returned. See endDraws.
+	// ended is set as the panel begins to quit. See endDraws.
 	ended atomic.Bool
 
 	// restoring is set while the drawers of the last run are being put back
@@ -152,16 +156,33 @@ what it is given at once, on the caller's goroutine, with GLFW already shut
 down: a reading that arrived while the panel was putting its settings away
 resized a window that was gone, and the panic lost the settings and the
 restart a change to Dock asks for.
+
+It is called before the loop is told to end, not once it has: two readings
+that arrived in between were drawn at once, each on its own goroutine, and
+that ended the process too (spec 129).
 */
 func (p *Panel) endDraws() {
 	p.ended.Store(true)
 }
 
-// draw is fyne.Do until the window's loop has ended, and nothing after.
+// quit ends the panel: every way out of the program but the window's own
+// close, which calls endDraws itself.
+func (p *Panel) quit() {
+	p.endDraws()
+	p.app.Quit()
+}
+
+// draw is fyne.Do until the panel begins to quit, and nothing after. It looks
+// again as it draws: the panel may have quit since it was asked.
 func (p *Panel) draw(f func()) {
-	if !p.ended.Load() {
-		fyne.Do(f)
+	if p.ended.Load() {
+		return
 	}
+	fyne.Do(func() {
+		if !p.ended.Load() {
+			f()
+		}
+	})
 }
 
 // card is one section's card and the pieces in it, kept so a poll repaints
@@ -320,6 +341,7 @@ func New(a fyne.App, o Options) *Panel {
 		app:   a,
 	}
 	p.do = p.draw
+	p.win.Window().SetOnClosed(p.endDraws)
 
 	for _, s := range o.Sources {
 		p.wake[s.Key()] = make(chan struct{}, 1)
@@ -1194,7 +1216,7 @@ func (p *Panel) moved(store *config.Store, x, y, width int) {
 		shift := p.drawerShift(float32(width))
 		p.place(store, x+shift, y, shift)
 	}
-	// The place reported as the window closed arrives after its loop, and is
+	// The place reported as the window closed arrives as the panel ends, and is
 	// saved all the same: it draws nothing.
 	if p.ended.Load() {
 		save()
@@ -1457,10 +1479,18 @@ func Start(o Options) error {
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
 	defer signal.Stop(signals)
+	var p *Panel
+	quit := func() {
+		if p == nil {
+			a.Quit()
+			return
+		}
+		p.quit()
+	}
 	go func() {
 		select {
 		case <-signals:
-			fyne.Do(a.Quit)
+			fyne.Do(quit)
 		case <-ctx.Done():
 		}
 	}()
@@ -1485,7 +1515,6 @@ func Start(o Options) error {
 	// The menu needs the panel it changes and the panel needs the menu before
 	// its window exists, so the closure is made first and the pointer filled
 	// in after. It runs on a tap, long after New has returned.
-	var p *Panel
 	var open func(page string)
 	if o.Store != nil {
 		o.Menu, open = MenuWith(a, o.Store, o.Version, func(c config.Config) {
@@ -1493,7 +1522,7 @@ func Start(o Options) error {
 				p.Apply(c)
 				p.restyle()
 			}
-		})
+		}, quit)
 	}
 
 	o.Sections = sections
@@ -1519,7 +1548,7 @@ func Start(o Options) error {
 				_ = o.Store.SetConfig(c)
 			}
 			again = true
-			a.Quit()
+			p.quit()
 		}
 	}
 	// A docked panel is where its edge is; the place it had floating is kept
