@@ -140,7 +140,7 @@ func gitlabChange(t *testing.T) (forge.GitLabReader, *[]string) {
 	t.Helper()
 	var asked []string
 	srv, hc := tlsServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		assert.Equal(t, token, r.Header.Get("PRIVATE-TOKEN"))
+		assert.Equal(t, "Bearer "+token, r.Header.Get("Authorization"), "an OAuth token is refused in PRIVATE-TOKEN")
 		path := r.URL.EscapedPath()
 		asked = append(asked, path+"?"+r.URL.RawQuery)
 		const p = "/api/v4/projects/team%2Fagent"

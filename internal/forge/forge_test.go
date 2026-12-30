@@ -208,7 +208,7 @@ func gitlabServer(t *testing.T) (*httptest.Server, *http.Client, *atomic.Int32, 
 	t.Helper()
 	var pages, projects atomic.Int32
 	srv, hc := tlsServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		assert.Equal(t, token, r.Header.Get("PRIVATE-TOKEN"))
+		assert.Equal(t, "Bearer "+token, r.Header.Get("Authorization"), "an OAuth token is refused in PRIVATE-TOKEN")
 		switch r.URL.Path {
 		case "/api/v4/events":
 			pages.Add(1)

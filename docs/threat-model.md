@@ -332,7 +332,14 @@ providers' APIs are reached over TLS.
   forge on, and held for one reading (`internal/forge/creds.go`). gh and
   glab are asked with fixed arguments and a five-second timeout, and their
   standard error is dropped, since a tool that fails may print what it was
-  given. `~/.secrets.env` is parsed, never run, and of its lines only
+  given. `glab auth credential-helper`, which may renew an OAuth login, has
+  thirty seconds and is not ended with the reading that asked, since a glab
+  ended before it saves the new refresh token has lost the login (`renews`;
+  spec 127). Its answer is used only when it names, over https, the host
+  asked about, and is a person's token and not a CI job's (`helperToken`).
+  One process asks glab one at a time (`renewing`), since two renewals at
+  once can clear the login. GitLab's token goes as `Authorization:
+  Bearer`. `~/.secrets.env` is parsed, never run, and of its lines only
   `GITLAB_TOKEN`, `GLAB_TOKEN` and `GITLAB_HOST` are kept. A key found goes
   only to the host it was found with: the secrets file's only to its
   `GITLAB_HOST`, glab's only to the host glab keeps it for, and glab is run
@@ -634,7 +641,8 @@ something else between hayami reading it and acting on it.
   next page of commits (spec 114). A change's page (spec 111) is read on a
   click and kept for the refresh interval: one or two requests to GitHub,
   up to six to GitLab for a merge request or one per push of the day. It runs `gh auth
-  token` and `glab config get token` for a key, from the user's `PATH`, as
+  token`, `glab auth credential-helper` (which may ask the GitLab host to
+  renew glab's login, spec 127) and `glab config get token` for a key, from the user's `PATH`, as
   the user, with constant arguments and a timeout, never through a shell.
 - hayami runs `agy usage --json` (`internal/antigravity/antigravity.go`, spec
   126) when `agy` is on the user's `PATH`, as the user, with constant
@@ -997,12 +1005,27 @@ the goal of a working proof of concept.
 | 2026-12-01 | B7 | The adversarial review of spec 119 (the Fyne fork on a newer base, #431): one reviewer given the change, the fork's twelve commits and the upstream base's move, and the attackers (someone pushing to the fork or to upstream Fyne, the author of a font or image the panel reads), then a separate refutation pass against the code. Read-only; the scans repeated on the desk. | Nothing crossed a boundary. `make vuln`'s second scan copies the git index, so before a change is staged it scans the base `main` requires, not the new one: reproduced, and filed (#432). A hand-built RGBA image whose pixels are fewer than its bounds reaches the GL upload without a copy, as it already could at its drawn size: out of hayami's reach, which shows no raster image, and noted for the fork. Refuted: the sweep destroying a renderer still drawn (below). |
 | 2026-12-01 | B7 | The adversarial review of the fix for #432 (`make vuln`'s second scan): one reviewer given the change, with experiments in a scratch repository, then a refutation pass on the desk. | Nothing crossed a boundary. The first fix, a scratch index built with `git add -A`, kept two faults of #432's kind and added one: a file flagged assume-unchanged was copied at its staged version and the scan passed; one flagged skip-worktree was left out; and every untracked file was written into the repository's objects. Replaced before merge by a copy of the directory that leaves git out, with `GOWORK` off; each case pinned by a probe that fails on #432's behaviour. Refuted: a filter command run by the copy, which needs a git config its writer could use to change the Makefile itself. |
 | 2026-12-02 | B5, B7 | The adversarial review of spec 121 (the panel docked to an edge, #436: the GLFW fork, the layer-shell check, the restart, the saved layout, the KWin scripts for an untitled window): one reviewer given the code and five attackers (the forks' and libraries' writers, a same-account program, another account, a hostile compositor, the privileged paths), with a throwaway compositor and a headless KWin, then its one memory-safety finding reproduced apart from it. Read-only. | Nothing crossed a boundary. Fixed before merge: a compositor that closes each layer surface as it is made, as one with no screen left may, ran the fork's handler inside itself until the stack was gone (now the event loop makes the next one, only while there is a screen and at most eight in a row; the same run under ASan and UBSan ends normally). The fix's first form left a frame in between that was never reported done, and the window blank: found on the headless KWin, closed in the GLFW fork and in the Fyne fork. Also fixed, each a fault without an attacker: the Wayland platform asked for after the toolkit had chosen one; the restart keeping it; a failed settings write ending the panel where it should start again; a screen's name or a gap edited by hand stopping the panel or putting it off the screen. Checked: below. |
+| 2026-12-29 | B3, B5 | The adversarial review of spec 127 (GitLab with glab signed in through the browser, #490): one reviewer given the change and the attackers, then a refutation pass by the same reviewer against the code and glab's source, with a fake glab. Read-only. | Nothing crossed an account boundary. Fixed before merge, each pinned by a test: two renewals at once able to clear glab's login (now one at a time in a process); a CI job token in the environment sent to a host glab had no login for (now stripped, and its type refused). Accepted: a race with another process's glab, and a renewal stalled past thirty seconds, each ending in signing in again. Checked: below. |
 | 2026-12-24 | B3 | The adversarial review of spec 124 (the macOS Keychain before a file beside it, #478): one reviewer given the change and B3's attackers, and asked also for ways to lose a login with no attacker; then a separate pass that tried to refute each path against the code. Read-only. | Nothing crossed a boundary, and none of the three paths was refuted. Fixed before merge: falling back to the file on a locked Keychain refreshed from it, so a process over ssh could be refused for a token Claude Code had spent and have every viewer say "needs a login", or spend one the Keychain still held (now the file is read and never refreshed, `NoRefresh`). Filed: #479, older than the change, a Keychain write-back that fails losing the rotated token. Accepted: above. Checked: below. |
 
 ## Checked
 
 Paths that were tried against the code and found not to work, with what
 stops each. A review starts by reading these.
+
+### B3, spec 127, 2026-12-29
+
+- The helper answering for another host: its `instance_url` must be https and
+  its host equal to the one asked about, so user information or a longer name
+  does not pass.
+- An argument through the host: it is inside one `https://` value, with no
+  shell.
+- A repository in the working directory choosing the host: `--repo` comes
+  before its remotes, and glab takes no host's keys from a repository's own
+  configuration.
+- The bearer header through a redirect: `forge.NewClient` follows none.
+- hayami ending while glab renews: glab is not ended with it, unless the whole
+  process group is killed.
 
 ### B3, spec 124, 2026-12-24
 

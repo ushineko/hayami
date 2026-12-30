@@ -890,6 +890,14 @@ MIT. See
 
 ## Changelog
 
+### Unreleased
+
+- **Fixed**: GitLab activity was refused when `glab` is signed in through the
+  browser (OAuth, as with single sign-on) rather than with a personal access
+  token. hayami now sends either kind the way GitLab takes both, and asks
+  `glab` for the token through its credential helper, which renews one that
+  has run out (#490, spec 127).
+
 ### 0.28.0 (2026-12-28)
 
 - **Google Antigravity usage** beside Claude Code and Codex (#487, spec 126).
