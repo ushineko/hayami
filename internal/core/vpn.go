@@ -67,6 +67,8 @@ var (
 	ErrVPNNotConfigured    = errors.New("not configured")
 	ErrVPNSignInAddress    = errors.New("sign-in address refused")
 	ErrVPNFailed           = errors.New("did not connect")
+	ErrVPNElsewhere        = errors.New("its service starts and stops it")
+	ErrVPNNotBack          = errors.New("not reconnected yet")
 )
 
 // SignIn opens a sign-in page in the person's browser. A backend calls it with an
@@ -107,9 +109,10 @@ type VPNBackend struct {
 	Disconnect func(ctx context.Context, name string) error
 
 	// Unattended says the keepalive helper may act on this system's tunnels with
-	// nobody at the desk. Not OpenVPN3's: every connection in use needs a person at
-	// a sign-in page, so a bounce it could not finish would turn a degraded tunnel
-	// into a down one (spec 085 R25).
+	// nobody at the desk. Not OpenVPN3's: a connection can need a person at a sign-in
+	// page, so a bounce it could not finish would turn a degraded tunnel into a down
+	// one (spec 085 R25). A VPN marked as reconnected by something else is closed
+	// whatever this says, since nothing is then connected here (spec 128).
 	Unattended bool
 }
 
@@ -120,6 +123,9 @@ const vpnControlTimeout = 60 * time.Second
 // vpnBounceGap is the pause between a bounce's disconnect and its connect, which is
 // vpn-toggle's.
 const vpnBounceGap = 2 * time.Second
+
+// vpnReturnStep is how often a closed tunnel is looked for until it is back.
+const vpnReturnStep = time.Second
 
 // VPNSection reads the VPNs the user chose. A chosen VPN always has a reading,
 // so a tunnel going down changes a row and does not take one away.
@@ -133,9 +139,10 @@ type VPNSection struct {
 	failed   error
 	none     bool
 
-	// controlTimeout and bounceGap are the constants above, for a test.
+	// controlTimeout, bounceGap and returnStep are the constants above, for a test.
 	controlTimeout time.Duration
 	bounceGap      time.Duration
+	returnStep     time.Duration
 }
 
 // NewVPNSection builds a section over the chosen names and the host's backends.
@@ -143,7 +150,7 @@ func NewVPNSection(names []string, backends []VPNBackend) *VPNSection {
 	return &VPNSection{
 		names: slices.Clone(names), backends: backends,
 		now: time.Now, last: map[string]VPN{},
-		controlTimeout: vpnControlTimeout, bounceGap: vpnBounceGap,
+		controlTimeout: vpnControlTimeout, bounceGap: vpnBounceGap, returnStep: vpnReturnStep,
 	}
 }
 
@@ -244,6 +251,67 @@ func (v *VPNSection) Bounce(ctx context.Context, name string, signIn SignIn) err
 	case <-time.After(v.bounceGap):
 	}
 	return v.Connect(ctx, name, signIn)
+}
+
+// CloseForReturn takes a connection down and waits to see a new tunnel up, which
+// something other than hayami has to start (spec 128 R8). It never connects.
+func (v *VPNSection) CloseForReturn(ctx context.Context, name string) error {
+	closed := false
+	err := v.control(ctx, name, func(c context.Context, b VPNBackend) error {
+		before, err := activeVPN(c, b, name)
+		if err != nil {
+			return err // with nothing to tell a new tunnel from, it is left up
+		}
+		if err := b.Disconnect(c, name); err != nil {
+			return err
+		}
+		closed = true
+		return v.awaitReturn(c, b, before)
+	})
+	if closed && errors.Is(err, ErrVPNTimedOut) {
+		return ErrVPNNotBack
+	}
+	return err
+}
+
+// awaitReturn waits for a tunnel that is not the one before: the closed one can be
+// listed as up for a moment longer. A new one is seen after none was, or started later.
+func (v *VPNSection) awaitReturn(ctx context.Context, b VPNBackend, before VPN) error {
+	t := time.NewTicker(v.returnStep)
+	defer t.Stop()
+	gone := false
+	for {
+		now, err := activeVPN(ctx, b, before.Name)
+		switch {
+		case err != nil: // a system that would not answer says nothing of the tunnel
+		case now.State != VPNUp:
+			gone = true
+		case gone || now.Since.After(before.Since):
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err() //nolint:wrapcheck // the callers say what a deadline means
+		case <-t.C:
+		}
+	}
+}
+
+// activeVPN is one connection as its system lists it now, down where it does not. One
+// whose system is not running is down too.
+func activeVPN(ctx context.Context, b VPNBackend, name string) (VPN, error) {
+	read, cancel := context.WithTimeout(ctx, vpnReadTimeout)
+	defer cancel()
+	vpns, err := b.Active(read)
+	if err != nil && !errors.Is(err, ErrVPNBackendAbsent) {
+		return VPN{Name: name, State: VPNUnknown}, err
+	}
+	for _, c := range vpns {
+		if c.Name == name {
+			return c, nil
+		}
+	}
+	return VPN{Name: name, State: VPNDown}, nil
 }
 
 // Poll reads the backends if VPNInterval has passed and a VPN is chosen.

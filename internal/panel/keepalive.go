@@ -166,7 +166,7 @@ func waitForLock(ctx context.Context, take func() (func(), bool, error)) (func()
 
 // options is one VPN's settings as the engine takes them.
 func keepaliveOptions(v config.VPNItem) keepalive.Options {
-	return keepalive.Options{NoRedial: v.NoRedial, Checked: len(v.Checks) > 0}
+	return keepalive.Options{NoRedial: v.NoRedial, Checked: len(v.Checks) > 0, Elsewhere: v.ReconnectedElsewhere}
 }
 
 // look reads the chosen VPNs and does what is due.
@@ -260,6 +260,11 @@ func (r *keepaliveRun) act(ctx context.Context, a keepalive.Action) {
 		go func() {
 			r.hand(ctx, keepaliveDone{kind: keepalive.Bounce, vpn: a.VPN, err: r.section.Bounce(ctx, a.VPN, nil)})
 		}()
+	case keepalive.Close:
+		r.o.Log(a.VPN + ": closing after a failed check, for its service to reconnect")
+		go func() {
+			r.hand(ctx, keepaliveDone{kind: keepalive.Close, vpn: a.VPN, err: r.section.Disconnect(ctx, a.VPN)})
+		}()
 	case keepalive.Redial:
 		r.o.Log(a.VPN + ": down, re-dialling")
 		dial, cancel := context.WithCancel(ctx)
@@ -301,6 +306,8 @@ func (r *keepaliveRun) finished(ctx context.Context, d keepaliveDone) {
 			actions = r.engine.CheckDone(d.vpn, keepaliveResult(d.point), s)
 		case keepalive.Bounce:
 			actions = r.engine.BounceDone(r.o.Now(), d.vpn, keepaliveOptions(item), d.err, s)
+		case keepalive.Close:
+			actions = r.engine.CloseDone(r.o.Now(), d.vpn, d.err)
 		case keepalive.Redial:
 			actions = r.engine.RedialDone(r.o.Now(), d.vpn, d.err, s)
 		}
@@ -312,7 +319,9 @@ func (r *keepaliveRun) finished(ctx context.Context, d keepaliveDone) {
 		r.o.Log(d.vpn + ": " + d.err.Error())
 	}
 	if d.kind == keepalive.RunChecks {
-		d.point.Bounce = slices.ContainsFunc(actions, func(a keepalive.Action) bool { return a.Kind == keepalive.Bounce })
+		d.point.Bounce = slices.ContainsFunc(actions, func(a keepalive.Action) bool {
+			return a.Kind == keepalive.Bounce || a.Kind == keepalive.Close
+		})
 		r.store(d.point)
 	}
 	for _, a := range actions {

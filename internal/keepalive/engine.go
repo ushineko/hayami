@@ -17,6 +17,14 @@ const (
 	// BackoffInitial and BackoffMax bound the wait between re-dials.
 	BackoffInitial = 30 * time.Second
 	BackoffMax     = 600 * time.Second
+
+	// OutageSaid is how long a VPN something else reconnects may be away before the
+	// person is told it has not come back (spec 128 R6).
+	OutageSaid = 5 * time.Minute
+
+	// closeSettles is how long after a close a tunnel still read up may be a reading
+	// from before it.
+	closeSettles = time.Minute
 )
 
 // Kind is something the engine wants done.
@@ -33,6 +41,9 @@ const (
 	// DisconnectAndDisable takes the tunnel down for good: the disable is already
 	// recorded when this is asked for. Nobody needs telling how it went.
 	DisconnectAndDisable
+	// Close takes the tunnel down for whatever reconnects it to bring back, and
+	// CloseDone is told how it went (spec 128).
+	Close
 	// CancelRedial stops a re-dial under way, because a person took the tunnel down.
 	CancelRedial
 	// Notify tells the person, with Text.
@@ -53,6 +64,10 @@ type Options struct {
 
 	// Checked says it has checks to run. One with none is only re-dialled.
 	Checked bool
+
+	// Elsewhere says something other than hayami reconnects this VPN, so it is closed
+	// and never started (spec 128).
+	Elsewhere bool
 }
 
 // Timing is how often a VPN is checked and how long a new tunnel is left alone.
@@ -104,6 +119,16 @@ type tracked struct {
 	// downSaid and failSaid keep a notification to one per event.
 	downSaid bool
 	failSaid bool
+
+	// The rest are for a VPN something else reconnects (spec 128). closing is a close
+	// under way, closedAt when hayami last took it down, awaySince when it was first
+	// read not up in this outage, and the others keep a notification to one.
+	elsewhere bool
+	closing   bool
+	closedAt  time.Time
+	awaySince time.Time
+	awaySaid  bool
+	closeSaid bool
 }
 
 /*
@@ -135,7 +160,7 @@ func (e *Engine) vpn(name string) *tracked {
 }
 
 // busy is an operation under way, during which a reading says nothing new.
-func (t *tracked) busy() bool { return t.checking || t.bouncing || t.redialing }
+func (t *tracked) busy() bool { return t.checking || t.bouncing || t.redialing || t.closing }
 
 // Observe takes one reading of a VPN the helper is on for, and says what to do. It is
 // called at every read and asks for a check when one is due.
@@ -144,6 +169,7 @@ func (e *Engine) Observe(now time.Time, v core.VPN, o Options, timing Timing, s 
 	if v.Backend != "" {
 		t.backend = v.Backend
 	}
+	t.elsewhere = o.Elsewhere
 	if s.IsDisabled(v.Name) {
 		t.wasDisabled = true
 		return nil
@@ -154,7 +180,13 @@ func (e *Engine) Observe(now time.Time, v core.VPN, o Options, timing Timing, s 
 	}
 	// A system that would not answer says nothing of the tunnel (R4), and one coming
 	// up is neither.
-	if v.Stale || v.State == core.VPNUnknown || v.State == core.VPNConnecting {
+	if v.Stale || v.State == core.VPNUnknown {
+		return nil
+	}
+	if o.Elsewhere && v.State != core.VPNUp {
+		return e.away(now, v, t, s)
+	}
+	if v.State == core.VPNConnecting {
 		return nil
 	}
 	if v.State == core.VPNUp {
@@ -180,6 +212,15 @@ func (e *Engine) up(now time.Time, v core.VPN, t *tracked, o Options, timing Tim
 	}
 	t.seen = true
 	t.attempts, t.retryAt, t.downSaid = 0, time.Time{}, false
+	if !t.awaySince.IsZero() || now.Sub(t.closedAt) > closeSettles {
+		t.closedAt = time.Time{}
+	}
+	if !t.awaySince.IsZero() {
+		// Its system says when the session was made, which is seconds before it is up,
+		// and its service may have more to set up after that.
+		t.connected = now
+	}
+	t.awaySince, t.awaySaid = time.Time{}, false
 
 	grace := t.connected
 	if v.Since.After(grace) {
@@ -194,6 +235,40 @@ func (e *Engine) up(now time.Time, v core.VPN, t *tracked, o Options, timing Tim
 	t.checking = true
 	t.lastCheck = now
 	return []Action{{Kind: RunChecks, VPN: v.Name}}
+}
+
+/*
+away is a VPN something else reconnects, read as anything but up (spec 128 R5, R6). It
+is never dialled. A drop is said once, unless hayami or a press took it down, and so is
+an outage that lasts, whoever began it. Reading it connecting does not start the wait
+again: a service whose attempts are refused passes through that over and over.
+*/
+func (e *Engine) away(now time.Time, v core.VPN, t *tracked, s *State) []Action {
+	if !t.seen {
+		return nil
+	}
+	if t.awaySince.IsZero() {
+		t.awaySince = now
+	}
+	if s.IsHeld(v.Name) {
+		if v.State == core.VPNDown {
+			t.wasDown = true
+		}
+		t.closedAt = now
+		return nil
+	}
+	if now.Sub(t.awaySince) >= OutageSaid {
+		if t.awaySaid {
+			return nil
+		}
+		t.awaySaid, t.downSaid = true, true
+		return []Action{{Kind: Notify, VPN: v.Name, Text: v.Name + " is still down: its service has not reconnected it, " +
+			"so traffic may be leaving outside the tunnel."}}
+	}
+	if v.State != core.VPNDown || t.closing || !t.closedAt.IsZero() {
+		return nil
+	}
+	return t.sayOnce(v.Name, v.Name+" dropped. Waiting for its service to reconnect it.")
 }
 
 // down is vpn-toggle's _handle_down.
@@ -233,10 +308,13 @@ func (e *Engine) CheckDone(name string, r Result, s *State) []Action {
 	case r == NoResult:
 		return nil
 	case r == Passed:
-		t.failures, t.failSaid = 0, false
+		t.failures, t.failSaid, t.closeSaid = 0, false, false
 		return nil
 	case s.IsHeld(name) || s.IsDisabled(name):
 		return nil // taken down while the checks ran, which is why they failed
+	}
+	if t.elsewhere {
+		return t.failedElsewhere(name)
 	}
 	if !e.unattended[t.backend] {
 		if t.failSaid {
@@ -256,6 +334,38 @@ func (e *Engine) CheckDone(name string, r Result, s *State) []Action {
 		{Kind: DisconnectAndDisable, VPN: name},
 		{Kind: Notify, VPN: name, Text: name + " " + reason + ", so it was disconnected and will stay down until you re-enable it."},
 	}
+}
+
+// failedElsewhere is a failed check of a VPN something else reconnects: closed below the
+// threshold, and at it left up, because its service would undo a disconnect. It stays
+// checked and is not closed again until a check passes (spec 128 R3, R4).
+func (t *tracked) failedElsewhere(name string) []Action {
+	t.failures++
+	switch {
+	case t.failures < FailureThreshold:
+		t.closing = true
+		return []Action{{Kind: Close, VPN: name}}
+	case t.failures == FailureThreshold:
+		return []Action{{Kind: Notify, VPN: name, Text: fmt.Sprintf("%s failed %d checks in a row. "+
+			"Closing it has not helped, so it is left as it is until a check passes.", name, t.failures)}}
+	}
+	return nil
+}
+
+// CloseDone is how a close went. One that worked starts a new grace period, and one that
+// did not is said once until a check passes (spec 128 R7).
+func (e *Engine) CloseDone(now time.Time, name string, err error) []Action {
+	t := e.vpn(name)
+	t.closing = false
+	if err == nil {
+		t.connected, t.closedAt = now, now
+		return nil
+	}
+	if t.closeSaid {
+		return nil
+	}
+	t.closeSaid = true
+	return []Action{{Kind: Notify, VPN: name, Text: name + " failed its check, and hayami could not close it for its service to reconnect."}}
 }
 
 // BounceDone is how a bounce went. One that left the tunnel down joins the re-dials.

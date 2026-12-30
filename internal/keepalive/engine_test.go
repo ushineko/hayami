@@ -474,3 +474,138 @@ func TestOnlyOneHelperRuns(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, again)
 }
+
+// elsewhere is a bench over a VPN something other than hayami reconnects (spec 128).
+func elsewhere(t *testing.T, system string) *bench {
+	t.Helper()
+	b := newBench(t, system)
+	b.o.Elsewhere = true
+	return b
+}
+
+// Spec 128 R2 to R4: closed twice, then left up and said, and never started.
+func TestAVPNReconnectedElsewhereIsClosedTwiceThenLeftUp(t *testing.T) {
+	for _, system := range []string{nm, ov3} {
+		t.Run(system, func(t *testing.T) {
+			b := elsewhere(t, system)
+			b.settled()
+			for range keepalive.FailureThreshold - 1 {
+				require.Equal(t, []keepalive.Kind{keepalive.Close}, b.failCheck())
+				require.Empty(t, b.e.CloseDone(b.now, b.name, nil))
+				b.nextCheck()
+			}
+
+			third := b.e.CheckDone(b.name, keepalive.Failed, &b.s)
+			require.Equal(t, []keepalive.Kind{keepalive.Notify}, kinds(third))
+			assert.Contains(t, third[0].Text, "3 checks")
+			assert.False(t, b.s.IsDisabled(b.name))
+
+			for range 5 {
+				b.nextCheck()
+				assert.Empty(t, b.failCheck(), "still checked, and nothing more is done")
+			}
+
+			b.nextCheck()
+			require.Empty(t, b.e.CheckDone(b.name, keepalive.Passed, &b.s))
+			b.nextCheck()
+			assert.Equal(t, []keepalive.Kind{keepalive.Close}, b.failCheck(), "a pass starts the count again")
+		})
+	}
+}
+
+// R3: the new tunnel gets its grace period.
+func TestATunnelClosedForItsServiceGetsAGracePeriod(t *testing.T) {
+	b := elsewhere(t, ov3)
+	b.settled()
+	require.Equal(t, []keepalive.Kind{keepalive.Close}, b.failCheck())
+	b.pass(110 * time.Second)
+	assert.Empty(t, b.read(core.VPNDown), "the close is under way")
+	require.Empty(t, b.e.CloseDone(b.now, b.name, nil))
+	b.pass(11 * time.Second)
+	assert.Empty(t, b.read(core.VPNUp), "due, and in its grace")
+	b.pass(14 * time.Second)
+	assert.Empty(t, b.read(core.VPNUp), "which counts from its being up, not from the close")
+	b.pass(2 * time.Second)
+	assert.Equal(t, []keepalive.Kind{keepalive.RunChecks}, kinds(b.read(core.VPNUp)))
+}
+
+// R5: a drop is said once, and never dialled.
+func TestADropOfAVPNReconnectedElsewhereIsOnlySaid(t *testing.T) {
+	for _, system := range []string{nm, ov3} {
+		b := elsewhere(t, system)
+		b.read(core.VPNUp)
+
+		dropped := b.read(core.VPNDown)
+		require.Equal(t, []keepalive.Kind{keepalive.Notify}, kinds(dropped))
+		assert.Contains(t, dropped[0].Text, "Waiting for its service")
+		assert.Empty(t, b.read(core.VPNDown))
+
+		b.read(core.VPNUp)
+		assert.Len(t, b.read(core.VPNDown), 1, "the next is another")
+	}
+}
+
+// R5: one hayami or a press took down is not a drop, and the next one is.
+func TestACloseByHayamiIsNotSaidAsADrop(t *testing.T) {
+	b := elsewhere(t, ov3)
+	b.settled()
+	require.Equal(t, []keepalive.Kind{keepalive.Close}, b.failCheck())
+	require.Empty(t, b.e.CloseDone(b.now, b.name, nil))
+	assert.Empty(t, b.read(core.VPNUp), "a reading from before the close")
+	assert.Empty(t, b.read(core.VPNDown))
+	b.pass(35 * time.Second)
+	b.read(core.VPNUp)
+	assert.Len(t, b.read(core.VPNDown), 1, "a drop after it came back")
+
+	b = elsewhere(t, ov3)
+	b.read(core.VPNUp)
+	b.s.Hold(b.name)
+	assert.Empty(t, b.read(core.VPNDown), "a press has it")
+	b.s.Release(b.name)
+	assert.Empty(t, b.read(core.VPNDown), "and its service has it now")
+}
+
+// R6: an outage that lasts is said once, whoever began it, and connecting on the way
+// does not start the wait again.
+func TestAnOutageItsServiceDoesNotEndIsSaid(t *testing.T) {
+	for _, closed := range []bool{false, true} {
+		b := elsewhere(t, ov3)
+		b.settled()
+		if closed {
+			require.Equal(t, []keepalive.Kind{keepalive.Close}, b.failCheck())
+			require.Empty(t, b.e.CloseDone(b.now, b.name, nil))
+		}
+		b.read(core.VPNDown)
+		b.pass(4 * time.Minute)
+		assert.Empty(t, b.read(core.VPNConnecting))
+		assert.Empty(t, b.read(core.VPNDown))
+		b.pass(time.Minute)
+
+		said := b.read(core.VPNConnecting)
+		require.Equal(t, []keepalive.Kind{keepalive.Notify}, kinds(said))
+		assert.Contains(t, said[0].Text, "outside the tunnel")
+		b.pass(time.Hour)
+		assert.Empty(t, b.read(core.VPNDown), "once")
+	}
+}
+
+// R2: not one it has never seen up either.
+func TestAVPNReconnectedElsewhereNotSeenUpIsLeftAlone(t *testing.T) {
+	b := elsewhere(t, ov3)
+	assert.Empty(t, b.read(core.VPNDown))
+	b.pass(time.Hour)
+	assert.Empty(t, b.read(core.VPNDown))
+}
+
+// R7: a close that fails is said once until a check passes, and counts.
+func TestACloseThatFailsIsSaidOnce(t *testing.T) {
+	b := elsewhere(t, ov3)
+	b.settled()
+	require.Equal(t, []keepalive.Kind{keepalive.Close}, b.failCheck())
+	assert.Equal(t, []keepalive.Kind{keepalive.Notify}, kinds(b.e.CloseDone(b.now, b.name, errDial)))
+	b.nextCheck()
+	require.Equal(t, []keepalive.Kind{keepalive.Close}, b.failCheck())
+	assert.Empty(t, b.e.CloseDone(b.now, b.name, errDial))
+	b.nextCheck()
+	assert.Equal(t, []keepalive.Kind{keepalive.Notify}, b.failCheck(), "the limit is reached all the same")
+}

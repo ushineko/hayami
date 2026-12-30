@@ -389,7 +389,7 @@ func (b *Bandwidth) vpnDetailReadings() []view.VPNDetailReading {
 	out := make([]view.VPNDetailReading, 0, len(vpns))
 	for i, v := range vpns {
 		history := points[v.Name]
-		r := view.VPNDetailReading{VPNReading: card[i], Stats: vpnStats(history), CheckEvery: b.health.interval()}
+		r := view.VPNDetailReading{VPNReading: card[i], Stats: vpnStats(history), CheckEvery: b.health.interval(), Elsewhere: b.reconnectedElsewhere(v.Name)}
 		b.keepaliveReading(&r)
 		// The newest that ran, and not those that ran of the newest: a window that
 		// shrank by a check that could not run would not be one sample along from

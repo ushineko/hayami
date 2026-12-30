@@ -236,27 +236,38 @@ func (w *Window) vpnKeepalive(name string, item config.VPNItem) fyne.CanvasObjec
 	}
 	keep := widget.NewCheck("Keep this VPN working with the keepalive helper", nil)
 	keep.SetChecked(item.Keepalive)
-	sync := func(on bool) {
-		if on {
+	elsewhere := widget.NewCheck("Something else reconnects it", nil)
+	elsewhere.SetChecked(item.ReconnectedElsewhere)
+	// hayami re-dials only what the helper looks after and nothing else brings back.
+	sync := func() {
+		if keep.Checked && !elsewhere.Checked {
 			redial.Enable()
 		} else {
 			redial.Disable()
 		}
 	}
-	sync(item.Keepalive)
+	sync()
 	keep.OnChanged = func(on bool) {
 		w.changeVPN(name, func(i *config.VPNItem) { i.Keepalive = on })
-		sync(on)
+		sync()
 	}
-	return container.NewVBox(keep, redial, widgets.DimWrapped(vpnKeepaliveWarning))
+	elsewhere.OnChanged = func(on bool) {
+		w.changeVPN(name, func(i *config.VPNItem) { i.ReconnectedElsewhere = on })
+		sync()
+	}
+	return container.NewVBox(keep, redial, elsewhere, widgets.DimWrapped(vpnElsewhereHint), widgets.DimWrapped(vpnKeepaliveWarning))
 }
+
+// vpnElsewhereHint is when that switch is right, and what it relies on (spec 128).
+const vpnElsewhereHint = "For a VPN a system service runs and brings back by itself. hayami then never starts it: a failed " +
+	"check, or Bounce in the drawer, closes it and waits for the service. With nothing to reconnect it, it stays down."
 
 // vpnKeepaliveWarning is what switching the helper on means.
 const vpnKeepaliveWarning = "A failed check bounces the tunnel, and traffic leaves outside the tunnel while it is down, for " +
 	"as long as it will not reconnect. Three in a row disconnect it until you re-enable it. A dead check " +
 	"target looks like a dead tunnel. " +
 	"A tunnel taken down outside hayami, with nmcli for one, looks like a drop and is re-dialled. " +
-	"An OpenVPN3 tunnel is only notified on, since it needs you at its sign-in page. " +
+	"An OpenVPN3 tunnel is only notified on, since it can need you at its sign-in page, unless something else reconnects it. " +
 	"vpn-toggle must not be monitoring the same VPN: two monitors bounce each other's tunnel. " +
 	"Needs the helper: the installer's page, or hayami-tui vpn-keepalive install."
 

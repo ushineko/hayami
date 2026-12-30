@@ -472,3 +472,83 @@ func TestTheDrawerSaysWhatTheHelperIsDoing(t *testing.T) {
 	require.NoError(t, source.ControlVPN(context.Background(), view.VPNReenable, "kept", nil))
 	assert.False(t, strings.Contains(says(), "failed 3 checks in a row"))
 }
+
+func servedVPN(name string) config.VPNItem {
+	item := checkedVPN(name, true)
+	item.ReconnectedElsewhere = true
+	return item
+}
+
+// Spec 128: with its service bringing it back at once, a failing tunnel is closed twice,
+// left up at the third failure, and never connected by hayami.
+func TestTheHelperClosesATunnelItsServiceReconnects(t *testing.T) {
+	b := newHelperBench(t, false, servedVPN("served"))
+	b.systems[0].Disconnect = func(_ context.Context, vpn string) error {
+		b.tunnels.mu.Lock()
+		defer b.tunnels.mu.Unlock()
+		b.tunnels.calls = append(b.tunnels.calls, "disconnect "+vpn)
+		return nil
+	}
+	b.pass.Store(false)
+	b.start()
+
+	b.await("the third failure said", func() bool { return b.notes.Load() == 1 })
+	checks := b.checks.Load()
+	b.await("the checks to go on", func() bool { return b.checks.Load() > checks+3 })
+
+	assert.Equal(t, []string{"disconnect served", "disconnect served"}, b.tunnels.said())
+	assert.EqualValues(t, 1, b.notes.Load())
+	s := b.files.Load()
+	assert.False(t, s.IsDisabled("served"))
+	raw, err := os.ReadFile(filepath.Join(os.Getenv("XDG_CACHE_HOME"), "hayami", "vpn-health.jsonl"))
+	require.NoError(t, err)
+	assert.Equal(t, 2, strings.Count(string(raw), `"bounce":true`), "each close is in the history")
+}
+
+func TestACloseTheSystemRefusesIsSaidOnce(t *testing.T) {
+	b := newHelperBench(t, false, servedVPN("served"))
+	b.systems[0].Disconnect = func(context.Context, string) error { return core.ErrVPNDenied }
+	b.pass.Store(false)
+	b.start()
+
+	b.await("the refusal and the limit said", func() bool { return b.notes.Load() == 2 })
+	checks := b.checks.Load()
+	b.await("the checks to go on", func() bool { return b.checks.Load() > checks+3 })
+
+	assert.EqualValues(t, 2, b.notes.Load())
+}
+
+// Spec 128 R2, R8: a press closes it and waits, and starts nothing. With no helper too.
+func TestAPressNeverStartsAVPNReconnectedElsewhere(t *testing.T) {
+	b := newHelperBench(t, false, servedVPN("served"))
+	source := panel.NewBandwidth(nil, noCounters)
+	source.SetVPNSystems(b.systems, nil, b.settings)
+	require.ErrorIs(t, source.ControlVPN(context.Background(), view.VPNConnect, "served", nil), core.ErrVPNElsewhere)
+	require.ErrorIs(t, source.ControlVPN(context.Background(), view.VPNDisconnect, "served", nil), core.ErrVPNElsewhere)
+	require.Empty(t, b.tunnels.said())
+
+	pressed := make(chan error, 1)
+	go func() { pressed <- source.ControlVPN(context.Background(), view.VPNBounce, "served", nil) }()
+	b.await("the close", func() bool { return len(b.tunnels.said()) == 1 })
+	s := b.files.Load()
+	assert.True(t, s.IsHeld("served"), "for the length of the press")
+	select {
+	case err := <-pressed:
+		t.Fatalf("over before it was back: %v", err)
+	case <-time.After(100 * time.Millisecond):
+	}
+	b.tunnels.mu.Lock()
+	b.tunnels.up["served"] = true
+	b.tunnels.mu.Unlock()
+
+	require.NoError(t, <-pressed)
+	assert.Equal(t, []string{"disconnect served"}, b.tunnels.said())
+	s = b.files.Load()
+	assert.False(t, s.IsHeld("served"))
+
+	d, err := source.PollDetail(context.Background(), view.DetailVPN)
+	require.NoError(t, err)
+	for _, c := range d.Parts[0].Controls {
+		assert.Equal(t, "Bounce", c.Name)
+	}
+}

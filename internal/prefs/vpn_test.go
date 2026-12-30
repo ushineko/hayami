@@ -281,3 +281,26 @@ func TestTheKeepaliveSaysWhatItCanDo(t *testing.T) {
 		assert.Contains(t, prefs.VPNKeepaliveWarning, said)
 	}
 }
+
+// Spec 128 R1: the switch is kept per VPN, and leaves nothing to re-dial.
+func TestAVPNIsMarkedAsReconnectedElsewhere(t *testing.T) {
+	s := store(t, "")
+	w := vpnWindow(t, s, "", "kept", "other")
+	tick(w, "kept").SetChecked(true)
+	saved := func() config.VPNItem { return config.Bandwidth.Get(s.Config()).VPNs[0] }
+	assert.False(t, saved().ReconnectedElsewhere, "off until asked")
+	redial := tick(w, "Re-dial it when it drops")
+	elsewhere := tick(w, "Something else reconnects it")
+	require.NotNil(t, elsewhere)
+	assert.False(t, elsewhere.Disabled(), "it says what the drawer offers with no helper too")
+	tick(w, "Keep this VPN working with the keepalive helper").SetChecked(true)
+	require.False(t, redial.Disabled())
+
+	elsewhere.SetChecked(true)
+
+	assert.True(t, saved().ReconnectedElsewhere)
+	assert.True(t, redial.Disabled())
+	assert.False(t, saved().NoRedial, "its value is kept")
+	elsewhere.SetChecked(false)
+	assert.False(t, redial.Disabled())
+}
